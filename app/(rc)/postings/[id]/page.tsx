@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import Icon from '@/components/rc/Icon'
-import { Avatar, BackHeader, Button, Card, Empty, PageLoading, Sheet, cx, toast } from '@/components/rc/ui'
+import { Avatar, BackHeader, Button, Card, Empty, PageLoading, Segmented, Sheet, cx, toast } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
@@ -16,7 +16,7 @@ import { craftTag } from '@/lib/rc/talent'
 import { jobTitle } from '@/lib/rc/pipeline'
 import QuickReview, { Stars, videosOf, type AppFile, type Note } from '@/components/rc/QuickReview'
 
-type Person = { first_name: string | null; last_name: string | null; picture_url: string | null; location: string | null; what_i_do: string | null; is_graduate: boolean; graduate_year: number | null }
+type Person = { first_name: string | null; last_name: string | null; picture_url: string | null; location: string | null; what_i_do: string | null; is_graduate: boolean; graduate_year: number | null; agency_name?: string | null; agent_name?: string | null }
 type Row = CasterApp & { profiles: Person | null }
 type Move = { ids: string[]; label: string; before: Row[] }
 
@@ -42,8 +42,8 @@ export default function CastingReviewPage() {
 
   const { data, loading, mutate } = useAsync(async () => {
     const [{ data: job }, { data: apps }] = await Promise.all([
-      supabase.from('jobs').select('id, project_in, project_role, job_title, is_side_hustle, production_company, application_deadline, created_by').eq('id', jobId).maybeSingle(),
-      supabase.from('applications').select(CASTER_APP_SELECT + ', profiles(first_name, last_name, picture_url, location, what_i_do, is_graduate, graduate_year)').eq('job_id', jobId).order('created_at', { ascending: false }),
+      supabase.from('jobs').select('id, project_in, project_role, job_title, is_side_hustle, production_company, application_deadline, created_by, visibility').eq('id', jobId).maybeSingle(),
+      supabase.from('applications').select(CASTER_APP_SELECT + ', profiles(first_name, last_name, picture_url, location, what_i_do, is_graduate, graduate_year, agency_name, agent_name)').eq('job_id', jobId).order('created_at', { ascending: false }),
     ])
     const list = (apps || []) as unknown as Row[]
     const ids = list.map(a => a.id)
@@ -119,6 +119,13 @@ export default function CastingReviewPage() {
   }
   const nameOf = (ids: string[]) => ids.length === 1 ? fullName(apps.find(a => a.id === ids[0])?.profiles) : ids.length + ' people'
 
+  const setVisibility = async (v: 'open' | 'agents') => {
+    const { error } = await supabase.from('jobs').update({ visibility: v }).eq('id', job.id)
+    if (error) { toast('Couldn’t update who can see it'); return }
+    mutate(d => d && { ...d, job: d.job && { ...d.job, visibility: v } })
+    toast(v === 'agents' ? 'Now agents only' : 'Now open to all')
+  }
+
   const closeApplications = async () => {
     const y = new Date(); y.setDate(y.getDate() - 1)
     const { error } = await supabase.from('jobs').update({ application_deadline: toISODate(y) }).eq('id', job.id)
@@ -130,7 +137,10 @@ export default function CastingReviewPage() {
     <>
       <BackHeader title={job.project_in || title} right={<><button type="button" onClick={() => setManage(true)} aria-label="Manage posting" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-chip"><Icon name="more" /></button></>} />
       <div className="px-4 pb-28">
-        <p className="-mt-1 mb-4 text-sm text-muted">{[job.project_in ? job.project_role : null, apps.length + ' applicant' + (apps.length === 1 ? '' : 's')].filter(Boolean).join(' · ')}</p>
+        <p className="-mt-1 mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+          <span>{[job.project_in ? job.project_role : null, apps.length + ' applicant' + (apps.length === 1 ? '' : 's')].filter(Boolean).join(' · ')}</span>
+          {!job.is_side_hustle && <button type="button" onClick={() => setManage(true)} className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-[12px] font-semibold text-ink"><Icon name={job.visibility === 'agents' ? 'lock' : 'users'} className="size-3" />{job.visibility === 'agents' ? 'Agents only' : 'Open to all'}</button>}
+        </p>
         {/* Stage stepper */}
         <Card className="flex items-center px-1 py-4">
           {STAGES.map((s, i) => (
@@ -219,6 +229,7 @@ export default function CastingReviewPage() {
                       <span className="block p-3">
                         <span className="block truncate text-sm font-medium">{fullName(p)}</span>
                         <span className="block truncate text-xs text-muted">{stage === 'review' ? [p?.location, p && craftTag(p)].filter(Boolean).join(' · ') : stageNote(a)}</span>
+                        {(p?.agency_name || p?.agent_name) && <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-ink"><Icon name="briefcase" className="size-3 shrink-0" /><span className="truncate">{p.agency_name || p.agent_name}</span></span>}
                         {ratingOf(a.id) > 0 && <span className="mt-1 block"><Stars value={ratingOf(a.id)} size="size-3.5" /></span>}
                       </span>
                     </button>
@@ -247,6 +258,13 @@ export default function CastingReviewPage() {
       </Sheet>
       <Sheet open={manage} onClose={() => setManage(false)} title="Manage posting">
         <div className="space-y-3">
+          {!job.is_side_hustle && (
+            <div className="rounded-[var(--radius)] border border-line p-4">
+              <p className="mb-2 text-[13px] font-medium">Who can see this role</p>
+              <Segmented value={job.visibility === 'agents' ? 'agents' : 'open'} onChange={setVisibility} options={[{ value: 'open', label: 'Open to all' }, { value: 'agents', label: 'Agents only' }]} />
+              <p className="mt-2 text-[12px] text-muted">{job.visibility === 'agents' ? 'Only represented performers can see and apply.' : 'Every performer can see and apply.'} Anyone who has already applied stays in your list.</p>
+            </div>
+          )}
           <ProductionChatCard jobId={job.id} canCreate title={job.project_in || title} />
           <Button variant="outline" full href={'/find/' + job.id}>View public listing</Button>
           <Button variant="outline" full onClick={closeApplications}>Close applications</Button>

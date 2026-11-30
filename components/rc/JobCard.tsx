@@ -47,6 +47,7 @@ export default function JobCard({ job, poster, saved, onToggleSave, bare, href }
           {tags.slice(0, 2).map(t => <Tag key={t as string}>{t}</Tag>)}
           <FairPayBadge job={job} compact />
           {jobSource(job, poster) === 'community' && poster && <span className="rounded-full bg-blossom px-2 py-0.5 text-[11px] font-semibold text-ink">Community</span>}
+          {job.visibility === 'agents' && <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-ink"><Icon name="lock" className="size-3" /> Agents only</span>}
           {job.is_demo && <span className="rounded-full bg-butter px-2 py-0.5 text-[11px] font-semibold text-ink">Demo</span>}
           {closes && !side && closes !== 'Closed' && <span className="self-center text-xs text-muted">{closes}</span>}
         </span>
