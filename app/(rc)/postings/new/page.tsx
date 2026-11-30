@@ -19,13 +19,13 @@ const DRAFT_KEY = 'rc:post-draft'
 type Draft = {
   project: string; role: string; typeId: number | null; paid: boolean; amount: string; unit: PayUnit
   location: string; start: string; end: string; deadline: string; brief: string; minAge: string; maxAge: string
-  gender: string; skillIds: number[]; materials: string[]; nda: boolean; ndaText: string
+  gender: string; skillIds: number[]; materials: string[]; nda: boolean; ndaText: string; visibility: 'open' | 'agents'
   sideTitle: string; sideCategory: string; when: string
 }
 
 const EMPTY: Draft = {
   project: '', role: '', typeId: null, paid: true, amount: '', unit: 'week', location: '', start: '', end: '', deadline: '',
-  brief: '', minAge: '', maxAge: '', gender: 'All genders', skillIds: [], materials: ['showreel', 'self_tape'], nda: false, ndaText: '',
+  brief: '', minAge: '', maxAge: '', gender: 'All genders', skillIds: [], materials: ['showreel', 'self_tape'], nda: false, ndaText: '', visibility: 'open',
   sideTitle: '', sideCategory: 'Teaching', when: '',
 }
 
@@ -107,7 +107,7 @@ function PostJobForm() {
           production_company: me.profile?.company_name || null, start_date: d.start || null, end_date: d.end || null,
           application_deadline: d.deadline || null, age_range: d.minAge && d.maxAge ? d.minAge + '-' + d.maxAge : null,
           gender_requirement: d.gender === 'All genders' ? null : d.gender, submit_materials: d.materials,
-          requires_nda: d.nda, nda_text: d.nda ? d.ndaText.trim() || null : null,
+          requires_nda: d.nda, nda_text: d.nda ? d.ndaText.trim() || null : null, visibility: d.visibility,
         }
     const { data: job, error: err } = await supabase.from('jobs').insert(row).select('id').single()
     if (err || !job) { setSaving(false); setError('Couldn’t post that — ' + (err?.message || 'please try again')); return }
@@ -142,6 +142,17 @@ function PostJobForm() {
                 <p className="mb-2 text-[13px] font-medium">Category</p>
                 <div className="flex flex-wrap gap-2">{(lookups?.types || []).map(t => <Chip key={t.id} selected={d.typeId === t.id} onClick={() => set('typeId', t.id)}>{t.name}</Chip>)}</div>
               </div>
+            </section>
+
+            <section className={section}>
+              <p className={label}>Who can see it</p>
+              <Segmented value={d.visibility} onChange={v => set('visibility', v)} options={[{ value: 'open', label: 'Open to all' }, { value: 'agents', label: 'Agents only' }]} />
+              <p className="flex items-start gap-2 text-[13px] leading-relaxed text-muted">
+                <Icon name={d.visibility === 'agents' ? 'lock' : 'users'} className="mt-0.5 size-4 shrink-0" />
+                {d.visibility === 'agents'
+                  ? 'Only represented performers see this role and can apply. You’ll get their agent’s details with every submission.'
+                  : 'Every performer on The Ident can see this role and apply, with or without an agent.'}
+              </p>
             </section>
 
             <section className={section}>
