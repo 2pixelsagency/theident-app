@@ -153,56 +153,59 @@ function Editor({ initial, invoice, profileId, onSaved }: { initial: Draft; invo
         right={invoice && (late ? <Pill tone="amber">Overdue</Pill> : <Pill tone={STATUS_META[status].tone}>{STATUS_META[status].label}</Pill>)} />
       <div className="space-y-5 px-4 pb-6">
         <section className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Bill to</p>
-          <Field label="Client or company" value={d.client_name} onChange={e => set('client_name', e.target.value)} placeholder="e.g. Seaside Productions Ltd" />
-          <Field label="Client email" type="email" inputMode="email" value={d.client_email} onChange={e => set('client_email', e.target.value)} placeholder="accounts@example.com" />
-          <TextArea label="Client address (optional)" rows={2} value={d.client_address} onChange={e => set('client_address', e.target.value)} />
+          <Field label="Who’s it for?" value={d.client_name} onChange={e => set('client_name', e.target.value)} placeholder="e.g. Seaside Productions Ltd" />
+          <Field label="Their email" type="email" inputMode="email" value={d.client_email} onChange={e => set('client_email', e.target.value)} placeholder="accounts@example.com" />
         </section>
 
         <section>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Work</p>
-          <div className="space-y-3">
-            {d.items.map((it, i) => (
-              <Card key={i} className="space-y-3 p-3">
-                <div className="flex items-start gap-2">
-                  <Field className="flex-1" label={'Line ' + (i + 1)} value={it.description} onChange={e => setItem(i, { description: e.target.value })} placeholder="e.g. Rehearsal week 1 — ensemble" />
-                  {d.items.length > 1 && <button type="button" aria-label="Remove line" onClick={() => set('items', d.items.filter((_, j) => j !== i))} className="mt-7 inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-chip"><Icon name="x" className="size-4" /></button>}
+          <p className="mb-2 text-[13px] font-medium">What it’s for</p>
+          <Card className="divide-y divide-line-soft overflow-hidden">
+            {d.items.map((it, i) => {
+              const multi = it.quantity !== '1' && it.quantity !== ''
+              return (
+                <div key={i} className="flex items-center gap-2 px-3 py-2">
+                  <input aria-label={'Line ' + (i + 1)} value={it.description} onChange={e => setItem(i, { description: e.target.value })} placeholder="e.g. Rehearsal week 1"
+                    className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
+                  {multi && <span className="text-[13px] text-muted">{it.quantity} ×</span>}
+                  <span className="flex h-11 w-28 items-center rounded-xl border border-line bg-field px-3 focus-within:border-green">
+                    <span className="text-[15px] text-muted">£</span>
+                    <input aria-label={'Amount for line ' + (i + 1)} inputMode="decimal" value={it.unit_price} onChange={e => setItem(i, { unit_price: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0.00"
+                      className="w-full bg-transparent pl-1 text-right text-[15px] tabular-nums outline-none" />
+                  </span>
+                  {d.items.length > 1 && <button type="button" aria-label="Remove line" onClick={() => set('items', d.items.filter((_, j) => j !== i))} className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-chip"><Icon name="x" className="size-4" /></button>}
                 </div>
-                <div className="grid grid-cols-[1fr_1.4fr_1.2fr] items-end gap-2">
-                  <Field label="Qty" inputMode="decimal" value={it.quantity} onChange={e => setItem(i, { quantity: e.target.value.replace(/[^\d.]/g, '') })} />
-                  <Field label="Price (£)" inputMode="decimal" value={it.unit_price} onChange={e => setItem(i, { unit_price: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0.00" />
-                  <p className="pb-3 text-right text-[15px] font-medium">{money((Number(it.quantity) || 0) * (Number(it.unit_price) || 0), { pence: true })}</p>
-                </div>
-              </Card>
-            ))}
+              )
+            })}
+            <button type="button" onClick={() => set('items', [...d.items, { description: '', quantity: '1', unit_price: '' }])} className="flex h-11 w-full items-center gap-2 px-3 text-[14px] font-medium text-green-ink"><Icon name="plus" className="size-4" /> Add a line</button>
+          </Card>
+          <div className="mt-3 flex items-baseline justify-between px-1">
+            <span className="text-[15px] text-muted">Total{d.vat ? ' inc. VAT' : ''}</span>
+            <span className="font-display text-[22px] font-bold tabular-nums">{money(t.total, { pence: true })}</span>
           </div>
-          <button type="button" onClick={() => set('items', [...d.items, { description: '', quantity: '1', unit_price: '' }])} className="upload mt-3 flex h-11 w-full items-center justify-center gap-2 text-sm font-medium"><Icon name="plus" className="size-4" /> Add a line</button>
         </section>
 
-        <Card className="divide-y divide-line">
-          <div className="flex items-center gap-3 px-4 py-3.5">
-            <div className="flex-1"><p className="text-[15px] font-medium">Add VAT (20%)</p><p className="text-[13px] text-muted">Only if you’re VAT registered</p></div>
-            <Toggle checked={d.vat} onChange={v => set('vat', v)} label="Add VAT" />
-          </div>
-          <div className="space-y-1.5 px-4 py-3.5 text-[15px]">
-            <p className="flex justify-between text-muted"><span>Subtotal</span><span>{money(t.subtotal, { pence: true })}</span></p>
-            {d.vat && <p className="flex justify-between text-muted"><span>VAT 20%</span><span>{money(t.vat, { pence: true })}</span></p>}
-            <p className="flex justify-between text-[17px] font-medium"><span>Total</span><span>{money(t.total, { pence: true })}</span></p>
-          </div>
-        </Card>
-
-        <section className="grid grid-cols-2 gap-3">
-          <Field label="Issue date" type="date" value={d.issue_date} onChange={e => set('issue_date', e.target.value)} />
-          <Field label="Due date" type="date" value={d.due_date} onChange={e => set('due_date', e.target.value)} />
-          <Field className="col-span-2" label="Invoice number" value={d.number} onChange={e => set('number', e.target.value)} />
-        </section>
+        <Field label="Due" type="date" value={d.due_date} onChange={e => set('due_date', e.target.value)} />
 
         <section className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">From</p>
-          <TextArea label="Your name, address & contact" rows={3} value={d.from_details} onChange={e => set('from_details', e.target.value)} />
-          <TextArea label="Payment details & notes" rows={3} value={d.notes} onChange={e => set('notes', e.target.value)} placeholder={'Bank: …\nSort code: …  Account: …\nUTR (optional)'} />
-          <p className="text-xs text-muted">Saved for your next invoice. Only you and the people you send it to see these.</p>
+          <TextArea label="Your details" rows={3} value={d.from_details} onChange={e => set('from_details', e.target.value)} placeholder="Name, address, email" />
+          <TextArea label="How to pay you" rows={3} value={d.notes} onChange={e => set('notes', e.target.value)} placeholder={'Bank: …\nSort code: …  Account: …'} />
+          <p className="text-xs text-muted">Remembered for your next invoice.</p>
         </section>
+
+        <details className="group rounded-[var(--radius)] border border-line-soft px-4">
+          <summary className="flex h-12 cursor-pointer list-none items-center justify-between text-[14px] font-medium">More options<Icon name="chevron-down" className="size-4 transition-transform group-open:rotate-180" /></summary>
+          <div className="space-y-3 pb-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Invoice number" value={d.number} onChange={e => set('number', e.target.value)} />
+              <Field label="Issue date" type="date" value={d.issue_date} onChange={e => set('issue_date', e.target.value)} />
+            </div>
+            <TextArea label="Their address" rows={2} value={d.client_address} onChange={e => set('client_address', e.target.value)} />
+            <div className="flex items-center gap-3">
+              <div className="flex-1"><p className="text-[15px] font-medium">Add VAT (20%)</p><p className="text-[13px] text-muted">Only if you’re VAT registered</p></div>
+              <Toggle checked={d.vat} onChange={v => set('vat', v)} label="Add VAT" />
+            </div>
+          </div>
+        </details>
 
         {invoice && (
           <div className="flex items-center justify-between pt-1">
