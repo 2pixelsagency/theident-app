@@ -1,29 +1,29 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import Icon from './Icon'
-import BrandMarquee from './BrandMarquee'
 import AgentDock from './AgentDock'
 import { VerifiedTick } from './JobCard'
 import { Avatar, cx, toast } from './ui'
 import { GENDER_NAMES, HeroMedia, SkillGroups } from './ProfileView'
 import { fullName } from '@/lib/rc/format'
 import { craftTag, graduateLabel, playingAge } from '@/lib/rc/talent'
-import type { Credit, FullProfileData } from '@/lib/rc/profile'
+import type { Credit, FullProfileData, Person, Reel } from '@/lib/rc/profile'
 
-// The public, shareable profile on the website (theident.me/performers/<slug>): a personal portfolio
-// rather than the in-app LinkedIn-style view. Name and pitch on the left, showreel on the right, then
-// numbers, credits, skills, gallery and what directors say. Calm and premium: straight lines, ink/white/Forest,
-// only subtle fades and count-ups.
+// The public profile on the website (theident.me/performers/<slug>). Built like a working actor's page,
+// not a landing page: a photo-led card on the left, their Ident (a hello to camera) in the middle with
+// the work underneath, and the people around them on the right. White cards on paper, one green, no effects.
 export default function PortfolioProfile({ data, onShare }: { data: FullProfileData; onShare: () => void }) {
   const p = data.profile!
-  const { reels, skills, credits, brands, testimonials, gallery, training, hair, eyes } = data
+  const { reels, skills, credits, brands, testimonials, gallery, training, hair, eyes, family, shared } = data
   const name = fullName(p) || 'Performer'
-  const words = name.split(/\s+/)
+  const first = p.first_name || name.split(' ')[0]
   const craft = craftTag(p)
   const grad = graduateLabel(p)
-  const pitch = p.summary || (p.bio && p.bio.length < 260 ? p.bio : p.bio?.split(/(?<=[.!?])\s/).slice(0, 2).join(' '))
+  const ident = reels.find(r => r.kind === 'ident') || null
+  const lead = ident || reels[0] || null
+  const otherReels = reels.filter(r => r.id !== lead?.id)
   const [busy, setBusy] = useState(false)
 
   const downloadCv = async () => {
@@ -32,252 +32,235 @@ export default function PortfolioProfile({ data, onShare }: { data: FullProfileD
     setBusy(false)
   }
 
-  // Honest numbers from their profile (only shown when there's something to count)
   const years = credits.map(c => Number(c.year)).filter(y => y > 1950)
   const since = years.length ? Math.min(...years) : null
-  const stats = [
-    { n: credits.length, label: credits.length === 1 ? 'Credit' : 'Credits' },
-    { n: since ? new Date().getFullYear() - since : 0, label: 'Years performing', plus: true },
-    { n: skills.length, label: 'Skills' },
-    { n: brands.length, label: 'Brands & companies' },
-  ].filter(s => s.n > 0)
-
   const facts = ([
-    ['Playing age', playingAge(p)], ['Height', p.height], ['Based in', p.location], ['Also based in', p.extra_locations?.join(', ')],
+    ['Playing age', playingAge(p)], ['Height', p.height], ['Based in', p.location], ['Also works from', p.extra_locations?.join(', ')],
     ['Gender', GENDER_NAMES[p.gender_id ?? 0]], ['Eyes', eyes.find(e => e.id === p.eye_colour_id)?.name],
     ['Hair', [hair.find(h => h.id === p.hair_colour_id)?.name, p.hair_length].filter(Boolean).join(' · ')],
     ['Vocal range', p.vocal_range], ['Nationality', p.nationalities?.join(', ')], ['Age', data.age != null && p.show_age ? String(data.age) : null],
   ] as const).filter(([, v]) => !!v) as [string, string][]
 
+  const people = (family.length > 0 || shared.length > 0) && (
+    <>
+      {family.length > 0 && <PeopleCard title="Family on The Ident" people={family} />}
+      {shared.length > 0 && <PeopleCard title="Shared the stage with" people={shared} withProduction />}
+    </>
+  )
+
   return (
-    <div className="pb-6">
-      {/* ---------- Hero: name left, showreel right ---------- */}
-      <section className="relative mx-auto grid max-w-[1180px] items-center gap-10 px-5 pb-14 pt-[104px] md:px-8 md:pt-[124px] lg:min-h-[86vh] lg:grid-cols-[1.05fr_1fr] lg:gap-14">
-        <div className="hero-in">
-          <div className="rise flex flex-wrap items-center gap-2" style={{ '--d': '0ms' } as React.CSSProperties}>
-            {p.availability_status === 'available' && <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink"><span className="size-1.5 rounded-full bg-green" /> Open to work</span>}
-            {p.pro_verified && <span title={p.pro_verified_via || 'Verified professional'} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink"><Icon name="shield-check" strokeWidth={2} className="size-3.5" /> Verified pro</span>}
-            {grad && <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink"><Icon name="graduation-cap" className="size-3.5" />{grad}</span>}
-          </div>
-
-          <p className="rise mt-6 text-[13px] font-semibold uppercase tracking-[0.16em] text-muted" style={{ '--d': '80ms' } as React.CSSProperties}>
-            {[craft, p.location?.split(',')[0]].filter(Boolean).join(' · ')}{p.pronouns ? ' · ' + p.pronouns : ''}
-          </p>
-          <h1 className="mt-3 font-display text-[52px] font-bold leading-[0.95] tracking-[-0.045em] sm:text-[68px] lg:text-[88px]">
-            {words.map((w, k) => (
-              <span key={k} className="rise relative mr-[0.22em] inline-block" style={{ '--d': 140 + k * 110 + 'ms' } as React.CSSProperties}>
-                {w}
-              </span>
-            ))}
-            {p.is_verified && <span className="rise inline-block align-middle" style={{ '--d': '400ms' } as React.CSSProperties}><VerifiedTick /></span>}
-          </h1>
-          {pitch && <p className="rise mt-6 max-w-[520px] text-[17px] leading-relaxed text-muted-strong" style={{ '--d': '420ms' } as React.CSSProperties}>{pitch}</p>}
-
-          <div className="rise mt-8 flex flex-wrap items-center gap-3" style={{ '--d': '520ms' } as React.CSSProperties}>
-            <Link href="/welcome" className="inline-flex h-13 items-center gap-2 rounded-full bg-forest px-6 py-3.5 text-[15px] font-semibold text-bg shadow-cta transition hover:-translate-y-0.5">
-              <Icon name="chat" className="size-[18px]" /> Message {p.first_name || ''}
-            </Link>
-            <button type="button" onClick={downloadCv} disabled={busy} className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-6 py-3.5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:border-forest disabled:opacity-60">
-              <Icon name="download" className="size-[18px]" /> {busy ? 'Creating…' : 'Download CV'}
-            </button>
-            <button type="button" onClick={onShare} aria-label="Share profile" className="inline-flex size-12 items-center justify-center rounded-full border border-line-strong bg-surface text-ink transition hover:-translate-y-0.5 hover:border-forest">
-              <Icon name="share" className="size-[18px]" />
-            </button>
-          </div>
-        </div>
-
-        {/* Showreel card, tilted, with a drifting Lime glow and the headshot floating over the corner */}
-        <div className="relative mx-auto w-full max-w-[560px]">
-          <div className="pf-motion relative aspect-[4/5] overflow-hidden rounded-[28px] bg-dark shadow-[0_30px_70px_-35px_rgb(0_0_0/0.45)] sm:aspect-[5/4] lg:aspect-[4/5]"
-            style={{ animation: 'pf-card-in 1s cubic-bezier(.2,.8,.2,1) 250ms both' }}>
-            <HeroMedia reel={reels[0]} cover={p.banner_url} headshot={p.picture_url} name={name} />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-dark/70 to-transparent" />
-            {reels[0] && <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-dark/55 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md"><Icon name="play" className="size-3 fill-current" /> {reels[0].label || 'Showreel'}</span>}
-          </div>
-          <div className="rise absolute -bottom-6 left-6" style={{ '--d': '700ms' } as React.CSSProperties}>
-            {p.picture_url
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={p.picture_url} alt={name + ' headshot'} className="size-[92px] rounded-[18px] object-cover shadow-[0_16px_32px_-16px_rgb(0_0_0/0.45)] ring-4 ring-bg sm:size-[108px]" />
-              : <span className="block rounded-[18px] ring-4 ring-bg"><Avatar name={name} size={100} /></span>}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- Numbers ---------- */}
-      {stats.length > 0 && (
-        <section className="mx-auto max-w-[1180px] px-5 md:px-8">
-          <div className={cx('grid gap-4 rounded-[28px] bg-surface p-6 shadow-card md:p-8', stats.length >= 4 ? 'grid-cols-2 md:grid-cols-4' : stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
-            {stats.map(s => <Stat key={s.label} n={s.n} label={s.label} plus={s.plus} />)}
-          </div>
-        </section>
-      )}
-
-      {brands.length > 0 && (
-        <section className="mx-auto mt-16 max-w-[1180px] px-5 md:px-8">
-          <SectionTitle eyebrow="Worked with" title="Brands & companies" />
-          <BrandMarquee brands={brands} />
-        </section>
-      )}
-
-      {/* ---------- About + at a glance ---------- */}
-      {(p.bio || facts.length > 0) && (
-        <section className="mx-auto mt-20 grid max-w-[1180px] gap-10 px-5 md:px-8 lg:grid-cols-[1.3fr_1fr]">
-          {p.bio && (
-            <div>
-              <SectionTitle eyebrow="About" title={'Hi, I’m ' + (p.first_name || name)} />
-              <p className="whitespace-pre-line text-[17px] leading-[1.75] text-ink/85">{p.bio}</p>
+    <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-[92px] md:px-6 md:pt-[108px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)_280px] lg:gap-6">
+        {/* ---------- Left: who they are ---------- */}
+        <aside className="space-y-5 lg:sticky lg:top-24">
+          <div className={card + ' p-2.5'}>
+            <div className="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-sand">
+              {p.picture_url
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={p.picture_url} alt={name + ' headshot'} className="size-full object-cover" />
+                : <div className="flex size-full items-center justify-center"><Avatar name={name} size={120} /></div>}
+              {p.availability_status === 'available' && (
+                <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-ink backdrop-blur"><span className="size-1.5 rounded-full bg-green" />Available</span>
+              )}
             </div>
-          )}
+            <div className="px-3 pb-3 pt-4">
+              <h1 className="flex items-center gap-1.5 text-[26px] font-semibold leading-tight tracking-[-0.02em]">{name}{p.is_verified && <VerifiedTick className="size-5" />}</h1>
+              <p className="mt-1 text-[15px] text-muted-strong">{[craft, p.location?.split(',')[0]].filter(Boolean).join(' · ')}{p.pronouns ? ' · ' + p.pronouns : ''}</p>
+              {(p.pro_verified || grad) && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {p.pro_verified && <span title={p.pro_verified_via || undefined} className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-[12px] font-medium"><Icon name="shield-check" className="size-3.5" />Verified professional</span>}
+                  {grad && <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-[12px] font-medium"><Icon name="graduation-cap" className="size-3.5" />{grad}</span>}
+                </div>
+              )}
+              {(credits.length > 0 || since) && (
+                <div className="mt-4 flex gap-5 border-t border-line-soft pt-4 text-[13px] text-muted-strong">
+                  {credits.length > 0 && <span><span className="block text-[20px] font-semibold text-ink">{credits.length}</span>credit{credits.length === 1 ? '' : 's'}</span>}
+                  {since && new Date().getFullYear() - since > 0 && <span><span className="block text-[20px] font-semibold text-ink">{new Date().getFullYear() - since}+</span>years working</span>}
+                  {skills.length > 0 && <span><span className="block text-[20px] font-semibold text-ink">{skills.length}</span>skills</span>}
+                </div>
+              )}
+              <div className="mt-4 flex gap-2">
+                <Link href="/welcome" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-forest text-[14px] font-semibold text-bg transition hover:bg-forest-raised"><Icon name="chat" className="size-4" />Message</Link>
+                <button type="button" onClick={downloadCv} disabled={busy} aria-label="Download CV" title="Download CV" className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong px-4 text-[14px] font-semibold transition hover:border-forest disabled:opacity-60"><Icon name="download" className="size-4" />CV</button>
+                <button type="button" onClick={onShare} aria-label="Share profile" className="inline-flex size-11 items-center justify-center rounded-full border border-line-strong transition hover:border-forest"><Icon name="share" className="size-4" /></button>
+              </div>
+            </div>
+          </div>
+
           {facts.length > 0 && (
-            <div className="self-start rounded-[28px] bg-sand p-6 md:p-7">
-              <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">At a glance</p>
-              <dl className="grid grid-cols-2 gap-x-5 gap-y-4">
-                {facts.map(([k, v]) => <div key={k}><dt className="text-[12px] text-muted">{k}</dt><dd className="mt-0.5 text-[15px] font-semibold">{v}</dd></div>)}
+            <div className={card + ' p-5'}>
+              <h2 className={h2}>Details</h2>
+              <dl className="mt-3 divide-y divide-line-soft text-[14px]">
+                {facts.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
               </dl>
             </div>
           )}
-        </section>
-      )}
+        </aside>
 
-      {/* ---------- Showreel & tapes ---------- */}
-      {reels.length > 1 && (
-        <section className="mx-auto mt-20 max-w-[1180px] px-5 md:px-8">
-          <SectionTitle eyebrow="Watch" title="Showreel & tapes" />
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {reels.map(r => (
-              <li key={r.id}>
-                <a href={r.url} target="_blank" rel="noopener noreferrer" className="group relative block aspect-video overflow-hidden rounded-[22px] bg-dark bg-cover bg-center" style={r.poster_url || p.picture_url ? { backgroundImage: `url(${r.poster_url || p.picture_url})` } : undefined}>
-                  <span className="absolute inset-0 bg-gradient-to-t from-dark/75 to-dark/10 transition group-hover:from-dark/60" />
-                  <span className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink transition duration-300 group-hover:scale-105"><Icon name="play" className="size-5 fill-current" /></span>
-                  <span className="absolute bottom-3 left-4 right-4 truncate text-[14px] font-semibold text-white">{r.label || 'Showreel'}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        {/* ---------- Middle: their Ident, then the work ---------- */}
+        <main className="min-w-0 space-y-5">
+          {lead ? <IdentCard reel={lead} isIdent={!!ident} first={first} name={name} picture={p.picture_url} cover={p.banner_url} />
+            : null}
 
-      {credits.length > 0 && <Credits credits={credits} />}
+          {(p.summary || p.bio) && (
+            <section className={card + ' p-6'}>
+              <h2 className={h2}>About</h2>
+              {p.summary && <p className="mt-3 text-[17px] font-medium leading-relaxed">{p.summary}</p>}
+              {p.bio && <p className="mt-3 whitespace-pre-line text-[15px] leading-[1.75] text-ink/80">{p.bio}</p>}
+            </section>
+          )}
 
-      {/* ---------- Training + skills ---------- */}
-      {(training.length > 0 || skills.length > 0 || (p.is_graduate && p.graduate_school)) && (
-        <section className="mx-auto mt-20 grid max-w-[1180px] gap-10 px-5 md:px-8 lg:grid-cols-[1fr_1.4fr]">
-          {(training.length > 0 || (p.is_graduate && p.graduate_school)) && (
-            <div>
-              <SectionTitle eyebrow="Training" title="Where I trained" />
-              <ol className="relative space-y-3 border-l-2 border-line pl-6">
-                {training.map(t => (
-                  <li key={t.id} className="relative rounded-[18px] bg-surface p-4 shadow-card">
-                    <span aria-hidden="true" className="absolute -left-[31px] top-5 size-3 rounded-full bg-forest ring-4 ring-bg" />
-                    {t.years && <p className="text-[12px] font-semibold text-muted">{t.years}</p>}
-                    <p className="text-[15px] font-semibold">{t.school}</p>
-                    {t.course && <p className="text-[13px] text-muted-strong">{t.course}</p>}
+          {people && <div className="space-y-5 lg:hidden">{people}</div>}
+
+          {credits.length > 0 && <Credits credits={credits} />}
+
+          {otherReels.length > 0 && (
+            <section className={card + ' p-6'}>
+              <h2 className={h2}>Showreels &amp; tapes</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {otherReels.map(r => (
+                  <li key={r.id}>
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="group block">
+                      <span className="relative block aspect-video overflow-hidden rounded-[16px] bg-dark bg-cover bg-center" style={r.poster_url || p.picture_url ? { backgroundImage: `url(${r.poster_url || p.picture_url})` } : undefined}>
+                        <span className="absolute inset-0 bg-dark/15 transition group-hover:bg-dark/5" />
+                        <span className="absolute bottom-3 left-3 flex size-10 items-center justify-center rounded-full bg-white text-ink"><Icon name="play" className="size-4 fill-current" /></span>
+                      </span>
+                      <span className="mt-2 block truncate text-[14px] font-medium">{r.label || 'Showreel'}</span>
+                    </a>
                   </li>
                 ))}
-                {!training.length && p.graduate_school && (
-                  <li className="relative rounded-[18px] bg-surface p-4 shadow-card">
-                    <span aria-hidden="true" className="absolute -left-[31px] top-5 size-3 rounded-full bg-forest ring-4 ring-bg" />
-                    {p.graduate_year && <p className="text-[12px] font-semibold text-muted">{p.graduate_year}</p>}
-                    <p className="text-[15px] font-semibold">{p.graduate_school}</p>
-                  </li>
-                )}
-              </ol>
-            </div>
+              </ul>
+            </section>
           )}
-          {skills.length > 0 && (
-            <div>
-              <SectionTitle eyebrow="Skills" title="What I bring" />
-              <SkillGroups skills={skills} plain />
-            </div>
+
+          {(training.length > 0 || skills.length > 0 || (p.is_graduate && p.graduate_school)) && (
+            <section className={card + ' grid gap-8 p-6 md:grid-cols-2'}>
+              {(training.length > 0 || p.graduate_school) && (
+                <div>
+                  <h2 className={h2}>Training</h2>
+                  <ul className="mt-3 divide-y divide-line-soft">
+                    {(training.length ? training : [{ id: 'g', school: p.graduate_school!, course: null, years: p.graduate_year ? String(p.graduate_year) : null }]).map(t => (
+                      <li key={t.id} className="py-2.5">
+                        <p className="text-[15px] font-medium">{t.school}</p>
+                        <p className="text-[13px] text-muted">{[t.course, t.years].filter(Boolean).join(' · ')}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {skills.length > 0 && <div><h2 className={h2}>Skills</h2><div className="mt-3"><SkillGroups skills={skills} plain /></div></div>}
+            </section>
           )}
-        </section>
-      )}
 
-      {/* ---------- Gallery ---------- */}
-      {gallery.length > 0 && (
-        <section className="mx-auto mt-20 max-w-[1180px] px-5 md:px-8">
-          <SectionTitle eyebrow="Gallery" title="On stage & on set" />
-          <div className="columns-2 gap-4 md:columns-3">
-            {gallery.map(g => (
-              <a key={g.id} href={g.url} target="_blank" rel="noopener noreferrer" className="group mb-4 block overflow-hidden rounded-[20px]" aria-label={'Open photo of ' + name}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={g.url} alt={name + ' — production still or photo'} loading="lazy" className="w-full transition duration-700 group-hover:scale-[1.04]" />
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
+          {gallery.length > 0 && (
+            <section className={card + ' p-6'}>
+              <h2 className={h2}>Photos</h2>
+              <div className="mt-4 columns-2 gap-3 md:columns-3">
+                {gallery.map(g => (
+                  <a key={g.id} href={g.url} target="_blank" rel="noopener noreferrer" className="mb-3 block overflow-hidden rounded-[14px]" aria-label={'Open photo of ' + name}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={g.url} alt={name + ' — production still or photo'} loading="lazy" className="w-full" />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
 
-      {/* ---------- Testimonials ---------- */}
-      {testimonials.length > 0 && (
-        <section className="mx-auto mt-20 max-w-[1180px] px-5 md:px-8">
-          <SectionTitle eyebrow="Kind words" title="What directors say" />
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {testimonials.map(t => (
-              <figure key={t.id} className="flex flex-col rounded-[24px] bg-forest p-6 text-white transition duration-300 hover:-translate-y-1">
-                <span aria-hidden className="font-display text-5xl leading-none text-white/40">“</span>
-                <blockquote className="-mt-3 flex-1 text-[16px] leading-relaxed">{t.quote}</blockquote>
-                <figcaption className="mt-5 text-[14px] font-semibold">{t.author_name}{t.author_title && <span className="block text-[12px] font-normal uppercase tracking-[0.06em] text-white/60">{t.author_title}</span>}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
+          {testimonials.length > 0 && (
+            <section className={card + ' p-6'}>
+              <h2 className={h2}>What people say</h2>
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {testimonials.map(t => (
+                  <figure key={t.id} className="rounded-[16px] bg-sand p-5">
+                    <blockquote className="text-[15px] leading-relaxed">“{t.quote}”</blockquote>
+                    <figcaption className="mt-3 text-[13px] font-semibold">{t.author_name}{t.author_title && <span className="font-normal text-muted"> · {t.author_title}</span>}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )}
 
-      {/* ---------- Work together ---------- */}
-      <section className="mx-auto mt-20 max-w-[1180px] px-5 md:px-8">
-        <div className="relative overflow-hidden rounded-[32px] bg-forest px-6 py-12 text-center text-white md:py-16">
-          <h2 className="relative font-display text-[34px] font-bold leading-tight tracking-[-0.03em] md:text-[48px]">Want {p.first_name || 'them'} on your next project?</h2>
-          <p className="relative mx-auto mt-3 max-w-[460px] text-[16px] text-white/70">Message, invite to audition or book — all through The Ident.</p>
-          <div className="relative mt-7 flex flex-wrap justify-center gap-3">
-            <Link href="/welcome" className="inline-flex items-center gap-2 rounded-full bg-bg px-6 py-3.5 text-[15px] font-semibold text-ink transition hover:bg-white"><Icon name="chat" className="size-[18px]" /> Message {p.first_name || ''}</Link>
-            <Link href="/start?role=caster" className="inline-flex items-center rounded-full border border-white/30 px-6 py-3.5 text-[15px] font-semibold text-white transition hover:bg-white/10">I’m casting</Link>
+          {brands.length > 0 && (
+            <section className={card + ' p-6'}>
+              <h2 className={h2}>Worked with</h2>
+              <ul className="mt-3 flex flex-wrap gap-2">{brands.map(b => <li key={b.id} className="rounded-full border border-line-soft px-3.5 py-1.5 text-[14px] font-medium">{b.brand_name}</li>)}</ul>
+            </section>
+          )}
+        </main>
+
+        {/* ---------- Right: the people around them ---------- */}
+        <aside className="hidden space-y-5 lg:sticky lg:top-24 lg:block">
+          {people}
+          <div className="rounded-[24px] bg-forest p-5 text-bg">
+            <p className="text-[17px] font-semibold leading-snug">Casting {first}?</p>
+            <p className="mt-1 text-[14px] text-on-dark-muted">Message, invite to audition or book through The Ident.</p>
+            <Link href="/start?role=caster" className="mt-4 inline-flex h-10 items-center rounded-full bg-bg px-4 text-[14px] font-semibold text-ink">I’m casting</Link>
           </div>
-        </div>
-      </section>
+        </aside>
+      </div>
 
       <AgentDock p={p} agents={data.agents} />
     </div>
   )
 }
 
-function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
+const card = 'rounded-[28px] border border-line-soft bg-surface shadow-[0_1px_0_rgb(0_0_0/0.02),0_20px_40px_-32px_rgb(0_0_0/0.25)]'
+const h2 = 'text-[18px] font-semibold tracking-[-0.01em]'
+
+// Their Ident (a hello to camera) plays with sound and controls; without one, the main reel plays muted
+function IdentCard({ reel, isIdent, first, name, picture, cover }: { reel: Reel; isIdent: boolean; first: string; name: string; picture: string | null; cover: string | null }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = useState(false)
+  const file = /\/storage\/v1\/object\/public\/reels\/|\.(mp4|mov|webm|m4v)(\?|$)/i.test(reel.url)
   return (
-    <div className="mb-6">
-      <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-forest"><span className="size-1.5 rounded-full bg-forest" />{eyebrow}</p>
-      <h2 className="mt-2 font-display text-[32px] font-bold leading-[1.05] tracking-[-0.03em] md:text-[42px]">{title}</h2>
-    </div>
+    <section className={card + ' p-2.5'}>
+      <div className="relative aspect-video overflow-hidden rounded-[22px] bg-dark">
+        {isIdent && file ? (
+          <>
+            <video ref={video} src={reel.url} poster={reel.poster_url || picture || undefined} controls={playing} playsInline preload="metadata" className="absolute inset-0 size-full object-cover"
+              onPlay={() => setPlaying(true)} aria-label={'Ident — ' + name} />
+            {!playing && (
+              <button type="button" onClick={() => video.current?.play()} aria-label={'Play ' + first + '’s Ident'}
+                className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-dark/50 via-transparent to-transparent">
+                <span className="flex size-16 items-center justify-center rounded-full bg-white text-ink shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)] transition hover:scale-105"><Icon name="play" className="ml-0.5 size-6 fill-current" /></span>
+              </button>
+            )}
+          </>
+        ) : <HeroMedia reel={reel} cover={cover} headshot={picture} name={name} />}
+      </div>
+      <div className="flex items-center justify-between gap-3 px-3 pb-2 pt-3.5">
+        <p className="text-[15px] font-semibold">{isIdent ? 'Meet ' + first : reel.label || 'Showreel'}</p>
+        {isIdent && <span className="text-[13px] text-muted">Ident{reel.duration_s ? ' · ' + Math.round(Number(reel.duration_s)) + 's' : ''}</span>}
+      </div>
+    </section>
   )
 }
 
-// Counts up from 0 the first time it scrolls into view
-function Stat({ n, label, plus }: { n: number; label: string; plus?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [v, setV] = useState(0)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { const t = setTimeout(() => setV(n), 0); return () => clearTimeout(t) }
-    let raf = 0
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return
-      io.disconnect()
-      const start = performance.now()
-      const tick = (t: number) => { const k = Math.min(1, (t - start) / 1200); setV(Math.round(n * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick) }
-      raf = requestAnimationFrame(tick)
-    }, { threshold: 0.4 })
-    io.observe(el)
-    return () => { io.disconnect(); cancelAnimationFrame(raf) }
-  }, [n])
+function PeopleCard({ title, people, withProduction }: { title: string; people: Person[]; withProduction?: boolean }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? people : people.slice(0, 5)
   return (
-    <div ref={ref} className="text-center">
-      <p className="font-display text-[40px] font-bold leading-none tracking-[-0.03em] text-forest md:text-[52px]">{v}{plus && v === n ? '+' : ''}</p>
-      <p className="mt-2 text-[13px] font-medium text-muted-strong">{label}</p>
-    </div>
+    <section className={card + ' p-5'}>
+      <h2 className={h2}>{title}</h2>
+      <ul className="mt-3 space-y-1">
+        {shown.map(x => (
+          <li key={x.id}>
+            <Link href={x.slug ? '/performers/' + x.slug : '#'} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-2 transition hover:bg-sand">
+              <Avatar src={x.picture_url} name={fullName(x)} size={40} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-semibold">{fullName(x)}</span>
+                <span className="block truncate text-[12px] text-muted">{withProduction && x.production ? x.production : x.what_i_do || 'Performer'}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {people.length > 5 && <button type="button" onClick={() => setAll(a => !a)} className="mt-2 text-[13px] font-semibold text-green-ink">{all ? 'Show fewer' : 'Show all ' + people.length}</button>}
+    </section>
   )
 }
 
-// Credits as a timeline, one production type at a time (opens on the biggest)
+// Credits as clean rows, one production type at a time (opens on the biggest)
 function Credits({ credits }: { credits: Credit[] }) {
   const groups = useMemo(() => credits.reduce<Record<string, Credit[]>>((acc, c) => { const k = c.production_types?.name || 'Other'; (acc[k] ||= []).push(c); return acc }, {}), [credits])
   const names = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length)
@@ -286,32 +269,28 @@ function Credits({ credits }: { credits: Credit[] }) {
   const list = groups[tab] || []
   const shown = all ? list : list.slice(0, 8)
   return (
-    <section className="mx-auto mt-20 grid max-w-[1180px] gap-8 px-5 md:px-8 lg:grid-cols-[320px_1fr]">
-      <div className="lg:sticky lg:top-28 lg:self-start">
-        <SectionTitle eyebrow="Credits" title="Selected work" />
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Credit types">
+    <section className={card + ' p-6'}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className={h2}>Credits</h2>
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Credit types">
           {names.map(n => (
             <button key={n} type="button" role="tab" aria-selected={tab === n} onClick={() => { setTab(n); setAll(false) }}
-              className={cx('rounded-full px-4 py-2 text-[13px] font-semibold transition', tab === n ? 'bg-forest text-bg' : 'bg-sand text-ink hover:bg-sand-2')}>
-              {n} <span className={tab === n ? 'text-bg/60' : 'text-faint'}>{groups[n].length}</span>
+              className={cx('rounded-full px-3 py-1.5 text-[13px] font-medium transition', tab === n ? 'bg-ink text-bg' : 'bg-sand text-ink hover:bg-sand-2')}>
+              {n} <span className="opacity-60">{groups[n].length}</span>
             </button>
           ))}
         </div>
       </div>
-      <div>
-        <ul key={tab} className="grid gap-3 sm:grid-cols-2">
-          {shown.map((c, k) => (
-            <li key={c.id} className="animate-[rc-step-in_320ms_ease-out_both] rounded-[20px] border border-line-soft bg-surface p-5 shadow-card transition duration-300 hover:-translate-y-0.5 hover:border-forest" style={{ animationDelay: Math.min(k, 8) * 40 + 'ms' }}>
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-[16px] font-semibold leading-snug">{c.title}</p>
-                {c.year && <span className="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-[12px] font-semibold text-muted-strong">{c.year}</span>}
-              </div>
-              <p className="mt-1 text-[13px] text-muted-strong">{[c.role, c.production_company, c.director && 'dir. ' + c.director].filter(Boolean).join(' · ')}</p>
-            </li>
-          ))}
-        </ul>
-        {list.length > 8 && <button type="button" onClick={() => setAll(a => !a)} className="mt-4 text-[14px] font-semibold text-green-ink">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
-      </div>
+      <ul className="mt-3 divide-y divide-line-soft">
+        {shown.map(c => (
+          <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-3">
+            <p className="truncate text-[15px] font-medium">{c.title}</p>
+            <p className="text-[13px] tabular-nums text-muted">{c.year || ''}</p>
+            <p className="col-span-2 truncate text-[13px] text-muted-strong">{[c.role, c.production_company, c.director && 'dir. ' + c.director].filter(Boolean).join(' · ')}</p>
+          </li>
+        ))}
+      </ul>
+      {list.length > 8 && <button type="button" onClick={() => setAll(a => !a)} className="mt-2 text-[14px] font-semibold text-green-ink">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
     </section>
   )
 }

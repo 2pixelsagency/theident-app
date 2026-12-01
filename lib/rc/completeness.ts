@@ -8,7 +8,7 @@ type Input = {
   picture_url: string | null; first_name: string | null; what_i_do: string | null; location: string | null
   bio: string | null; summary: string | null; minimum_age: number | null; maximum_age: number | null; height: string | null
   hair_colour_id: number | null; eye_colour_id: number | null; company_name: string | null
-  skills: number; reels: number; credits: number
+  skills: number; reels: number; credits: number; ident?: boolean
 }
 
 export function completeness(p: Input) {
@@ -22,6 +22,7 @@ export function completeness(p: Input) {
         { key: 'about', label: 'Write a short “about”', done: !!(p.bio || p.summary), weight: 20, href: '/me/edit#about' },
       ]
     : [
+        { key: 'ident', label: 'Record your Ident', done: !!p.ident, weight: 20, href: '/me/ident' },
         { key: 'photo', label: 'Add a headshot', done: !!p.picture_url, weight: 15, href: '/me/edit#photo' },
         { key: 'reel', label: 'Add a showreel', done: p.reels > 0, weight: 15, href: '/me/edit#media' },
         { key: 'headline', label: 'Add a headline', done: !!p.what_i_do, weight: 10, href: '/me/edit#basics' },
@@ -42,18 +43,19 @@ export function completeness(p: Input) {
 
 // Light query for places that don't already have the full profile loaded (e.g. Home)
 export async function loadCompleteness(id: string) {
-  const [p, skills, reels, credits] = await Promise.all([
+  const [p, skills, reels, credits, ident] = await Promise.all([
     supabase.from('profiles').select('account_role, picture_url, first_name, what_i_do, location, bio, summary, minimum_age, maximum_age, height, hair_colour_id, eye_colour_id, company_name').eq('id', id).maybeSingle(),
     supabase.from('profile_skills').select('skill_id', { count: 'exact', head: true }).eq('profile_id', id),
     supabase.from('reels').select('id', { count: 'exact', head: true }).eq('profile_id', id),
     supabase.from('credits').select('id', { count: 'exact', head: true }).eq('profile_id', id),
+    supabase.from('reels').select('id', { count: 'exact', head: true }).eq('profile_id', id).eq('kind', 'ident'),
   ])
   if (!p.data) return null
-  return completeness({ ...(p.data as Omit<Input, 'role' | 'skills' | 'reels' | 'credits'> & { account_role: string }), role: p.data.account_role, skills: skills.count || 0, reels: reels.count || 0, credits: credits.count || 0 })
+  return completeness({ ...(p.data as Omit<Input, 'role' | 'skills' | 'reels' | 'credits'> & { account_role: string }), role: p.data.account_role, skills: skills.count || 0, reels: reels.count || 0, credits: credits.count || 0, ident: (ident.count || 0) > 0 })
 }
 
 // From an already-loaded full profile (My profile, Customise profile)
-export function completenessOf(data: { profile: (Omit<Input, 'role' | 'skills' | 'reels' | 'credits'> & { account_role: string }) | null; skills: unknown[]; reels: unknown[]; credits: unknown[] }) {
+export function completenessOf(data: { profile: (Omit<Input, 'role' | 'skills' | 'reels' | 'credits'> & { account_role: string }) | null; skills: unknown[]; reels: { kind?: string | null }[]; credits: unknown[] }) {
   if (!data.profile) return null
-  return completeness({ ...data.profile, role: data.profile.account_role, skills: data.skills.length, reels: data.reels.length, credits: data.credits.length })
+  return completeness({ ...data.profile, role: data.profile.account_role, skills: data.skills.length, reels: data.reels.length, credits: data.credits.length, ident: data.reels.some(r => r.kind === 'ident') })
 }

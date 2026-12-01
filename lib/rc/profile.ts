@@ -21,7 +21,9 @@ export type Agent = { id: string; kind: string | null; agency_name: string; addr
 export type Training = { id: string; school: string; course: string | null; years: string | null; sort_order: number }
 export type Skill = { id: number; name: string; level: string | null; category: string | null }
 
-export type Reel = { id: string; label: string | null; url: string; sort_order: number | null; poster_url?: string | null; duration_s?: number | null }
+export type Reel = { id: string; label: string | null; url: string; sort_order: number | null; poster_url?: string | null; duration_s?: number | null; kind?: 'ident' | null }
+// Someone shown beside a profile: family the performer added, or people they've shared a stage with
+export type Person = { id: string; first_name: string | null; last_name: string | null; slug: string | null; picture_url: string | null; what_i_do: string | null; production?: string | null }
 export type Credit = { id: string; title: string | null; role: string | null; year: number | null; production_company: string | null; director: string | null; production_type_id: number | null; production_types?: { name: string } | null }
 export type Brand = { id: string; brand_name: string; logo_url: string | null }
 export type Testimonial = { id: string; quote: string; author_name: string | null; author_title: string | null }
@@ -37,10 +39,10 @@ export type FullProfileData = Awaited<ReturnType<typeof loadFullProfile>>
 
 // self=true also loads the owner's own settings
 export async function loadFullProfile(id: string, self = true, db: typeof supabase = supabase) {
-  const [p, contact, reels, skills, credits, brands, testimonials, gallery, hair, eyes, conns, access, agents, training, age] = await Promise.all([
+  const [p, contact, reels, skills, credits, brands, testimonials, gallery, hair, eyes, conns, access, agents, training, age, family, shared] = await Promise.all([
     db.from('profiles').select(self ? OWNER_PROFILE_COLS : PUBLIC_PROFILE_COLS).eq('id', id).maybeSingle(),
     db.rpc('profile_contact', { pid: id }).maybeSingle(),
-    db.from('reels').select('id, label, url, sort_order, poster_url, duration_s').eq('profile_id', id).order('sort_order'),
+    db.from('reels').select('id, label, url, sort_order, poster_url, duration_s, kind').eq('profile_id', id).order('sort_order'),
     db.from('profile_skills').select('level, skills(id, name, skills_categories(name))').eq('profile_id', id),
     db.from('credits').select('id, title, role, year, production_company, director, production_type_id, production_types(name)').eq('profile_id', id).order('year', { ascending: false }),
     db.from('profile_brands').select('id, brand_name, logo_url').eq('profile_id', id).order('sort_order'),
@@ -53,6 +55,8 @@ export async function loadFullProfile(id: string, self = true, db: typeof supaba
     db.from('profile_agents').select('id, kind, agency_name, address, phone, email, website, sort_order').eq('profile_id', id).order('sort_order'),
     db.from('profile_training').select('id, school, course, years, sort_order').eq('profile_id', id).order('sort_order'),
     db.rpc('profile_age', { pid: id }),
+    db.from('profile_links').select('other:profiles!profile_links_other_id_fkey(id, first_name, last_name, slug, picture_url, what_i_do)').eq('profile_id', id).order('created_at'),
+    db.rpc('shared_stage', { p: id }),
   ])
   return {
     profile: p.data ? { ...(p.data as unknown as FullProfile), ...((contact.data as { agent_email: string | null; agent_phone: string | null } | null) ?? { agent_email: null, agent_phone: null }) } : null,
@@ -72,6 +76,8 @@ export async function loadFullProfile(id: string, self = true, db: typeof supaba
     agents: (agents.data || []) as Agent[],
     training: (training.data || []) as Training[],
     age: (age.data as number | null) ?? null,
+    family: ((family.data || []) as unknown as { other: Person | null }[]).map(f => f.other).filter((x): x is Person => !!x),
+    shared: (shared.data || []) as Person[],
   }
 }
 

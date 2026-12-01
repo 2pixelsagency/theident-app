@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import Icon from '@/components/rc/Icon'
 import { Avatar, Button, Card, Chip, Field, PageLoading, Sheet, TextArea, Toggle, cx, toast, useGoBack } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
@@ -19,6 +20,7 @@ import ProfileDetails from '@/components/rc/ProfileDetails'
 import Verification from '@/components/rc/Verification'
 import CvDetails from '@/components/rc/CvDetails'
 import PhotoCropper from '@/components/rc/PhotoCropper'
+import FamilyEditor from '@/components/rc/FamilyEditor'
 import { moveItem, saveOrder } from '@/components/rc/ProfileExtras'
 import { uploadDone } from '@/lib/rc/uploadDone'
 
@@ -120,6 +122,7 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
     role: caster ? 'caster' : 'performer', picture_url: p.picture_url, first_name: name.trim() || null, what_i_do: d.what_i_do, location: d.location,
     bio: d.bio, summary: null, minimum_age: parseInt(d.minAge, 10) || null, maximum_age: parseInt(d.maxAge, 10) || null, height: d.height,
     hair_colour_id: d.hair, eye_colour_id: d.eyes, company_name: d.company_name, skills: skillIds.length, reels: data.reels.length, credits: data.credits.length,
+    ident: data.reels.some(r => r.kind === 'ident'),
   })
   const [status, setStatus] = useState<'saved' | 'saving' | 'error'>('saved')
   const lastSaved = useRef(JSON.stringify(row))
@@ -194,6 +197,15 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
     const next = moveItem(data?.reels || [], r.id, to)
     mutate(x => x && { ...x, reels: next })
     if (!(await saveOrder('reels', next))) toast('Couldn’t save the new order')
+  }
+  // One Ident per profile
+  const setIdent = async (r: Reel, on: boolean) => {
+    setReelMenu(null)
+    if (on) await supabase.from('reels').update({ kind: null }).eq('profile_id', uid).eq('kind', 'ident')
+    const { error } = await supabase.from('reels').update({ kind: on ? 'ident' : null }).eq('id', r.id)
+    if (error) { toast('Couldn’t update that clip'); return }
+    mutate(x => x && { ...x, reels: x.reels.map(y => ({ ...y, kind: y.id === r.id ? (on ? 'ident' : null) : on ? null : y.kind })) })
+    toast(on ? 'That’s your Ident now' : 'Done')
   }
   const saveCover = async (r: Reel, v: SavedVideo) => {
     setCoverFor(null)
@@ -367,12 +379,20 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
             </section>
 
             <section id="media" className="scroll-mt-4">
-              <h2 className="mb-3 text-[18px]">Showreel &amp; photos</h2>
+              <h2 className="mb-3 text-[18px]">Your Ident, showreel &amp; photos</h2>
+              {!data.reels.some(r => r.kind === 'ident') && (
+                <Link href="/me/ident" className="mb-3 flex items-center gap-3 rounded-[var(--radius)] bg-forest p-4 text-bg">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-forest-raised"><Icon name="video" className="size-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Record your Ident</span><span className="block text-[13px] text-on-dark-muted">A 30–60 second hello to camera. It’s the first thing casting watches.</span></span>
+                  <Icon name="chevron-right" className="size-5" />
+                </Link>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 {data.reels.map((r, i) => (
                   <button key={r.id} type="button" onClick={() => setReelMenu(r)} aria-label={'Edit ' + (r.label || 'clip')} className="relative aspect-[16/10] overflow-hidden rounded-[var(--radius)] bg-dark bg-cover bg-center text-left" style={r.poster_url || p.picture_url ? { backgroundImage: `url(${r.poster_url || p.picture_url})` } : undefined}>
                     <span className="absolute inset-0 bg-gradient-to-t from-dark/70 to-dark/10" />
-                    {i === 0 && data.reels.length > 1 && <span className="absolute left-2 top-2 rounded-full bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">Main</span>}
+                    {r.kind === 'ident' ? <span className="absolute left-2 top-2 rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold text-ink">Your Ident</span>
+                      : i === 0 && data.reels.length > 1 && <span className="absolute left-2 top-2 rounded-full bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">Main</span>}
                     <span className="absolute bottom-2 left-2.5 right-8 truncate text-xs font-medium text-white">{r.label || 'Showreel'}</span>
                     <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-surface/90 text-ink"><Icon name="more" className="size-3.5" /></span>
                   </button>
@@ -383,6 +403,8 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
 
             <GalleryEditor uid={uid} photos={data.gallery} onChange={gallery => mutate(x => x && { ...x, gallery })}
               onCover={url => { mutate(x => x && { ...x, profile: { ...x.profile!, banner_url: url } }); onRefresh() }} />
+
+            <FamilyEditor uid={uid} />
 
             <CvUpload uid={uid} path={p.cv_path} onChange={cv_path => mutate(x => x && { ...x, profile: { ...x.profile!, cv_path } })} />
 
@@ -438,6 +460,9 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
           const own = reelMenu.url.includes('/storage/v1/object/public/reels/')
           return (
             <Card className="divide-y divide-line overflow-hidden">
+              {reelMenu.kind === 'ident'
+                ? <MenuRow icon="video" label="No longer my Ident" sub="Keep it as a normal clip" onClick={() => setIdent(reelMenu, false)} />
+                : <MenuRow icon="video" label="Make this my Ident" sub="Your hello to camera, shown first to casting" onClick={() => setIdent(reelMenu, true)} />}
               {i > 0 && <MenuRow icon="star" label="Make main reel" sub="Shown first on your profile" onClick={() => moveReel(reelMenu, 0)} />}
               {i > 0 && <MenuRow icon="chevron-left" label="Move earlier" onClick={() => moveReel(reelMenu, i - 1)} />}
               {i < data.reels.length - 1 && <MenuRow icon="chevron-right" label="Move later" onClick={() => moveReel(reelMenu, i + 1)} />}
