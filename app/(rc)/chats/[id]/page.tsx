@@ -57,7 +57,7 @@ export default function ThreadPage() {
   if (loading) return <PageLoading />
   if (!data) return <div className="pt-16"><Empty icon="chat" title="Conversation not found" /></div>
   const { other, otherId, messages, activeRecently, blocked } = data
-  const name = other?.account_role === 'caster' && other.company_name ? other.company_name : fullName(other)
+  const name = (other?.account_role === 'caster' || other?.account_role === 'agent') && other.company_name ? other.company_name : fullName(other)
 
   const send = async (body: string) => {
     const { data: m, error } = await supabase.from('messages').insert({ conversation_id: convoId, sender_id: me, body }).select('id, sender_id, body, read, created_at').single()

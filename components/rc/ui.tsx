@@ -137,7 +137,7 @@ export function BackHeader({ title, right, back, onBack }: { title: string; righ
 }
 
 // Main tabs (reached from the tab bar) have no back arrow, like a native app
-const TAB_ROOTS = new Set(['/home', '/find', '/castings', '/chats', '/menu', '/talent', '/postings'])
+const TAB_ROOTS = new Set(['/clients', '/home', '/find', '/castings', '/chats', '/menu', '/talent', '/postings'])
 
 // Page header: a back arrow on inner screens (falls back to Home), none on the main tabs
 export function PageHeader({ title, right, sub, back = '/home' }: { title: string; right?: React.ReactNode; sub?: string; back?: string }) {

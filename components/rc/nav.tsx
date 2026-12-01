@@ -28,6 +28,13 @@ export const NAV: Record<Role, { href: string; label: string; icon: string }[]> 
     { href: '/chats', label: 'Chats', icon: 'chat' },
     { href: '/menu', label: 'More', icon: 'menu' },
   ],
+  agent: [
+    { href: '/home', label: 'Home', icon: 'home' },
+    { href: '/find', label: 'Roles', icon: 'search' },
+    { href: '/clients', label: 'Clients', icon: 'users' },
+    { href: '/chats', label: 'Chats', icon: 'chat' },
+    { href: '/menu', label: 'More', icon: 'menu' },
+  ],
 }
 
 // The tab bar shows on each tab's root screen (and your profile); detail screens get a back header
@@ -148,6 +155,12 @@ const MORE: Record<Role, { href: string; label: string; icon: string }[]> = {
     { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
     { href: '/classes', label: 'Classes', icon: 'sparkle' },
     { href: '/digs', label: 'Theatre digs', icon: 'house' },
+  ],
+  agent: [
+    { href: '/clients/diary', label: 'Agency diary', icon: 'calendar' },
+    { href: '/clients?add=1', label: 'Add a client', icon: 'user-plus' },
+    { href: '/talent', label: 'Find talent', icon: 'users' },
+    { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
   ],
 }
 

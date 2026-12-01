@@ -22,7 +22,7 @@ export default function MyProfilePage() {
 
   if (loading || !data?.profile) return <PageLoading />
   const p = data.profile
-  const caster = p.account_role === 'caster'
+  const caster = p.account_role === 'caster' || p.account_role === 'agent'
   const publicUrl = p.slug ? window.location.origin + profilePath(p) : null
   const result = completenessOf(data)
 

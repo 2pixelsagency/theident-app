@@ -17,7 +17,16 @@ export default function MenuPage() {
   const logout = signOutAndReset
 
   // Everything that isn't a tab, as one compact grid of shortcuts
-  const tiles: { href: string; label: string; icon: string }[] = caster
+  const tiles: { href: string; label: string; icon: string }[] = role === 'agent'
+    ? [
+        { href: '/clients', label: 'Clients', icon: 'users' },
+        { href: '/clients/diary', label: 'Agency diary', icon: 'calendar' },
+        { href: '/find', label: 'Roles', icon: 'search' },
+        { href: '/talent', label: 'Find talent', icon: 'user-plus' },
+        { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
+        { href: '/classes', label: 'Classes', icon: 'sparkle' },
+      ]
+    : caster
     ? [
         { href: '/diary', label: 'Diary', icon: 'calendar' },
         { href: '/whats-on', label: 'What’s on', icon: 'ticket' },

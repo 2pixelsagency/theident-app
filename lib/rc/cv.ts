@@ -28,7 +28,7 @@ export async function buildCv(data: FullProfileData) {
   const colW = A4.w - w.margin - textX
   w.y = top + 4
   w.text(name, { font: w.display, size: 26, x: textX, maxWidth: colW, gap: 1.1 })
-  const craft = p.account_role === 'caster' ? p.company_name : craftTag(p)
+  const craft = p.account_role === 'caster' || p.account_role === 'agent' ? p.company_name : craftTag(p)
   if (craft) { w.space(4); w.text(craft.toUpperCase(), { font: w.bold, size: 8.5, color: w.c.ink, x: textX, maxWidth: colW }) }
   w.space(8)
   const eyes = data.eyes.find(e => e.id === p.eye_colour_id)?.name

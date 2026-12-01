@@ -19,7 +19,7 @@ export default function CreateAccount() {
   const [error, setError] = useState<React.ReactNode | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [role] = useState(() => readDraft()?.role ?? 'performer')
-  const side = role === 'caster' ? 'cast' : 'perform'
+  const side = role === 'caster' ? 'cast' : role === 'agent' ? 'agent' : 'perform'
 
   // No side chosen (typed URL) → back to the entry screen to pick one
   // Already signed in → the account exists, carry on with the questions
@@ -80,9 +80,9 @@ export default function CreateAccount() {
     <>
       <AuthBack href={'/welcome?side=' + side} />
       <span className="mx-auto mt-2 inline-flex w-fit items-center rounded-full bg-lime px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink">
-        {role === 'caster' ? 'Casting' : 'Performer'}
+        {role === 'caster' ? 'Casting' : role === 'agent' ? 'Agent' : 'Performer'}
       </span>
-      <AuthTitle title={role === 'caster' ? 'Create your casting account' : 'Create your account'} sub="Then a few quick questions to set up your profile." />
+      <AuthTitle title={role === 'caster' ? 'Create your casting account' : role === 'agent' ? 'Create your agency account' : 'Create your account'} sub="Then a few quick questions to set up your profile." />
 
       <div className="mt-6 flex gap-3">
         <Button variant="outline" className="flex-1" icon="apple" onClick={() => oauth('apple')} disabled={busy !== null}>{busy === 'apple' ? 'Opening…' : 'Apple'}</Button>

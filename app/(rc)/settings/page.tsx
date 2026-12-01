@@ -78,8 +78,9 @@ export default function SettingsPage() {
       <div className="px-4 pb-12">
         {section('Account')}
         <Card className="divide-y divide-line overflow-hidden">
-          <ListRow icon={me.role === 'caster' ? 'megaphone' : 'sparkle'} title={me.role === 'caster' ? 'Casting account' : 'Performer account'} sub="Set when you join — contact support to change it" href={'mailto:' + SUPPORT_EMAIL + '?subject=' + encodeURIComponent('Change my account type')} chevron={false} />
+          <ListRow icon={me.role === 'caster' ? 'megaphone' : me.role === 'agent' ? 'users' : 'sparkle'} title={me.role === 'caster' ? 'Casting account' : me.role === 'agent' ? 'Agency account' : 'Performer account'} sub="Set when you join — contact support to change it" href={'mailto:' + SUPPORT_EMAIL + '?subject=' + encodeURIComponent('Change my account type')} chevron={false} />
           <ListRow icon="user" title="Name" sub={fullName(data)} href="/me/edit" />
+          {me.role === 'performer' && <ListRow icon="users" title="Your agent" sub="Let your agent submit you and see your castings" href="/agent" />}
           <ListRow icon="mail" title="Email" sub={me.email || '—'} chevron={false} />
           <ListRow icon="lock" title="Password" sub="Change your password" href="/settings/password" />
         </Card>

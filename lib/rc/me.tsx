@@ -85,7 +85,7 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
       id: uid,
       email: session.user.email ?? null,
       profile: p,
-      role: p?.account_role === 'caster' ? 'caster' : 'performer',
+      role: p?.account_role === 'caster' || p?.account_role === 'agent' ? p.account_role : 'performer',
       name: p?.first_name || session.user.email?.split('@')[0] || 'there',
       unreadNotifications: notifs || 0,
       unreadMessages,

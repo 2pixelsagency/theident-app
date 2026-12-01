@@ -20,7 +20,6 @@ import ProfileDetails from '@/components/rc/ProfileDetails'
 import Verification from '@/components/rc/Verification'
 import CvDetails from '@/components/rc/CvDetails'
 import PhotoCropper from '@/components/rc/PhotoCropper'
-import FamilyEditor from '@/components/rc/FamilyEditor'
 import { moveItem, saveOrder } from '@/components/rc/ProfileExtras'
 import { uploadDone } from '@/lib/rc/uploadDone'
 
@@ -43,7 +42,7 @@ export default function EditProfilePage() {
   }, [id])
 
   if (loading || !data?.profile) return <PageLoading />
-  return <Editor key={data.profile.id} data={data} uid={id} caster={role === 'caster'} onRefresh={refresh} mutate={mutate} />
+  return <Editor key={data.profile.id} data={data} uid={id} caster={role !== 'performer'} onRefresh={refresh} mutate={mutate} />
 }
 
 type Data = Awaited<ReturnType<typeof loadFullProfile>> & { allSkills: { id: number; name: string }[]; types: { id: number; name: string }[] }
@@ -403,8 +402,6 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
 
             <GalleryEditor uid={uid} photos={data.gallery} onChange={gallery => mutate(x => x && { ...x, gallery })}
               onCover={url => { mutate(x => x && { ...x, profile: { ...x.profile!, banner_url: url } }); onRefresh() }} />
-
-            <FamilyEditor uid={uid} />
 
             <CvUpload uid={uid} path={p.cv_path} onChange={cv_path => mutate(x => x && { ...x, profile: { ...x.profile!, cv_path } })} />
 

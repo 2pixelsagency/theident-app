@@ -42,6 +42,13 @@ const STEPS: Record<Role, Step[]> = {
     { route: '/chats', targets: ['chats-new'], title: 'Start a cast chat', body: 'One group for your company — polls, events and photos.' },
     { route: '/home', targets: ['tab-menu'], title: 'Everything else', body: 'Tap + for Diary, What’s on, Classes, Theatre digs and Settings.' },
   ],
+  agent: [
+    { route: '/home', title: 'Welcome to The Ident 👋', body: 'A quick look around your agency account.' },
+    { route: '/home', targets: ['profile-home', 'profile'], title: 'Your agency profile', body: 'Tap your picture for your agency profile — logo, who you represent and where you’re based.' },
+    { route: '/home', targets: ['tab-clients'], title: 'Your clients', body: 'Add the performers you represent. They accept on their side, then you can submit them for roles.' },
+    { route: '/find', targets: ['tab-find'], title: 'Roles', body: 'Every open role, plus agents-only roles that performers without an agent can’t see. Open one to submit clients.' },
+    { route: '/home', targets: ['tab-menu'], title: 'Agency diary', body: 'Tap + for the agency diary — self-tapes, recalls, pencils and bookings for your whole list.' },
+  ],
 }
 
 export function startTour() { window.dispatchEvent(new Event('ident:tour')) }

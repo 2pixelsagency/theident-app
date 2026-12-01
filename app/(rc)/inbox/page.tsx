@@ -16,6 +16,7 @@ type Filter = 'all' | 'roles' | 'connection' | 'digs'
 function look(n: Notif): { icon: string; tile: string } {
   const t = n.title.toLowerCase()
   if (n.type === 'upload') return { icon: 'check-circle', tile: 'bg-green-tint text-green-ink' }
+  if (n.type === 'agent') return { icon: 'users', tile: 'bg-purple-tint text-purple-ink' }
   if (n.type === 'message') return { icon: 'chat', tile: 'bg-green-tint/60 text-ink' }
   if (n.type === 'connection') return { icon: 'user-plus', tile: 'bg-purple-tint text-purple-ink' }
   if (t.includes('self-tape') || t.includes('invited')) return { icon: 'video', tile: 'bg-amber-tint text-amber' }

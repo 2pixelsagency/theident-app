@@ -55,7 +55,7 @@ export default function FindPage() {
 
   const jobs = useMemo(() => data?.jobs || [], [data])
   const prefs = prefsOf(data?.me)
-  const withPrefs = tab === 'roles' && role !== 'caster' && hasPrefs(prefs)
+  const withPrefs = tab === 'roles' && role === 'performer' && hasPrefs(prefs)
   const view: View = pickedView === 'mine' && tab !== 'roles' ? 'all' : pickedView ?? (withPrefs ? 'mine' : 'all')
   const mineCount = useMemo(() => withPrefs ? jobs.filter(j => data?.lists.get(j.id) !== 'later' && matchesPrefs(j, prefsOf(data?.me), data?.me ?? null)).length : 0, [jobs, data, withPrefs])
   const listOf = (jobId: string) => data?.lists.get(jobId)
@@ -132,7 +132,7 @@ export default function FindPage() {
         <FindTabs value={tab} onChange={v => v === 'people' ? router.replace('/talent', { scroll: false }) : setTab(v)} />
         <div className="mt-3" data-tour="find-search"><SearchField value={q} onChange={setQ} placeholder={tab === 'side' ? 'Teaching, promo, modelling, events…' : 'Search roles, skills, locations…'} /></div>
 
-        {tab === 'roles' && role !== 'caster' && (
+        {tab === 'roles' && role === 'performer' && (
           <div className="mt-3 flex items-center gap-2">
             <div role="tablist" aria-label="Which roles" className="flex flex-1 gap-1 rounded-full border border-line bg-surface p-1">
               {([['mine', 'My roles' + (withPrefs ? ' (' + mineCount + ')' : '')], ['all', 'All roles (' + jobs.filter(j => data?.lists.get(j.id) !== 'later').length + ')']] as const).map(([v, label]) => (
