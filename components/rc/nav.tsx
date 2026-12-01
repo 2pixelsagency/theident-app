@@ -143,12 +143,8 @@ const MORE: Record<Role, { href: string; label: string; icon: string }[]> = {
   performer: [
     { href: '/preferences', label: 'Role preferences', icon: 'sliders' },
     { href: '/diary', label: 'Diary', icon: 'calendar' },
-    { href: '/blocks', label: 'Goals', icon: 'target' },
-    { href: '/postings', label: 'Your postings', icon: 'megaphone' },
-    { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
-    { href: '/classes', label: 'Classes', icon: 'sparkle' },
-    { href: '/digs', label: 'Theatre digs', icon: 'house' },
     { href: '/money', label: 'Earnings', icon: 'pound' },
+    { href: '/blocks', label: 'Goals', icon: 'target' },
   ],
   caster: [
     { href: '/diary', label: 'Diary', icon: 'calendar' },

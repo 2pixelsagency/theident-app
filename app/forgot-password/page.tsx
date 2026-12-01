@@ -8,7 +8,7 @@ import { authRedirect } from '@/lib/rc/authRedirect'
 
 // Step 1 of a reset: email in → Supabase emails a link → /auth/callback → Set new password.
 function ForgotPassword() {
-  const [side] = useState(() => (new URLSearchParams(window.location.search).get('side') === 'cast' ? 'cast' : 'perform'))
+  const [side] = useState(() => (new URLSearchParams(window.location.search).get('side') === 'cast' ? 'cast' : new URLSearchParams(window.location.search).get('side') === 'agent' ? 'agent' : 'perform'))
   const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get('email') || '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -17,34 +17,24 @@ export default function MenuPage() {
   const logout = signOutAndReset
 
   // Everything that isn't a tab, as one compact grid of shortcuts
-  const tiles: { href: string; label: string; icon: string }[] = role === 'agent'
+  // Everything that isn't a tab, grouped so it's quick to scan
+  type Tile = { href: string; label: string; icon: string }
+  const groups: { title: string; tiles: Tile[] }[] = role === 'agent'
     ? [
-        { href: '/clients', label: 'Clients', icon: 'users' },
-        { href: '/clients/diary', label: 'Agency diary', icon: 'calendar' },
-        { href: '/find', label: 'Roles', icon: 'search' },
-        { href: '/talent', label: 'Find talent', icon: 'user-plus' },
-        { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
-        { href: '/classes', label: 'Classes', icon: 'sparkle' },
+        { title: 'Your agency', tiles: [{ href: '/clients', label: 'Clients', icon: 'users' }, { href: '/clients/diary', label: 'Agency diary', icon: 'calendar' }, { href: '/find', label: 'Roles', icon: 'search' }] },
+        { title: 'Explore', tiles: [{ href: '/talent', label: 'Find talent', icon: 'user-plus' }, { href: '/whats-on', label: 'What’s on', icon: 'ticket' }, { href: '/classes', label: 'Classes', icon: 'sparkle' }] },
       ]
     : caster
     ? [
-        { href: '/diary', label: 'Diary', icon: 'calendar' },
-        { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
-        { href: '/classes', label: 'Classes', icon: 'sparkle' },
-        { href: '/digs', label: 'Theatre digs', icon: 'house' },
+        { title: 'Your work', tiles: [{ href: '/diary', label: 'Diary', icon: 'calendar' }, { href: '/postings', label: 'Postings', icon: 'megaphone' }, { href: '/talent', label: 'Talent', icon: 'users' }] },
+        { title: 'Explore', tiles: [{ href: '/whats-on', label: 'What’s on', icon: 'ticket' }, { href: '/classes', label: 'Classes', icon: 'sparkle' }, { href: '/digs', label: 'Theatre digs', icon: 'house' }] },
       ]
     : [
-        { href: '/preferences', label: 'Role preferences', icon: 'sliders' },
-        { href: '/diary', label: 'Diary', icon: 'calendar' },
-        { href: '/todo', label: 'To do', icon: 'check-square' },
-        { href: '/money', label: 'Earnings', icon: 'pound' },
-        { href: '/blocks', label: 'Goals', icon: 'target' },
-        { href: '/talent', label: 'People', icon: 'users' },
-        { href: '/postings', label: 'Your postings', icon: 'megaphone' },
-        { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
-        { href: '/classes', label: 'Classes', icon: 'sparkle' },
-        { href: '/digs', label: 'Theatre digs', icon: 'house' },
+        { title: 'Your work', tiles: [{ href: '/preferences', label: 'Role preferences', icon: 'sliders' }, { href: '/diary', label: 'Diary', icon: 'calendar' }, { href: '/money', label: 'Earnings', icon: 'pound' }] },
+        { title: 'Grow', tiles: [{ href: '/blocks', label: 'Goals', icon: 'target' }, { href: '/todo', label: 'To do', icon: 'check-square' }, { href: '/classes', label: 'Classes', icon: 'sparkle' }] },
+        { title: 'Out and about', tiles: [{ href: '/whats-on', label: 'What’s on', icon: 'ticket' }, { href: '/digs', label: 'Theatre digs', icon: 'house' }, { href: '/talent', label: 'People', icon: 'users' }] },
       ]
+  const extras: Tile[] = role === 'performer' ? [{ href: '/postings', label: 'Side hustles you’ve posted', icon: 'megaphone' }, { href: '/agent', label: 'Your agent', icon: 'users' }] : []
 
   return (
     <div className="px-4 pb-8 pt-[max(12px,env(safe-area-inset-top))]">
@@ -62,16 +52,30 @@ export default function MenuPage() {
         <span className="text-[13px] font-semibold text-lime">View profile ›</span>
       </Link>
 
-      <ul data-tour="more-grid" className="mt-4 grid grid-cols-3 gap-2.5">
-        {tiles.map(t => (
-          <li key={t.href}>
-            <Link href={t.href} className="flex h-[84px] flex-col items-center justify-center gap-2 rounded-[16px] border border-line-soft bg-surface px-1 text-center text-[12.5px] font-semibold leading-tight shadow-card active:scale-[.97] transition-transform">
-              <span className="flex size-9 items-center justify-center rounded-full bg-mint text-forest"><Icon name={t.icon} className="size-[19px]" strokeWidth={1.8} /></span>
-              {t.label}
-            </Link>
-          </li>
+      <div data-tour="more-grid" className="mt-2">
+        {groups.map(g => (
+          <section key={g.title} className="mt-5">
+            <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">{g.title}</h2>
+            <ul className="grid grid-cols-3 gap-2.5">
+              {g.tiles.map(t => (
+                <li key={t.href}>
+                  <Link href={t.href} className="flex h-[84px] flex-col items-center justify-center gap-2 rounded-[16px] border border-line-soft bg-surface px-1 text-center text-[12.5px] font-semibold leading-tight shadow-card transition-transform active:scale-[.97]">
+                    <span className="flex size-9 items-center justify-center rounded-full bg-mint text-forest"><Icon name={t.icon} className="size-[19px]" strokeWidth={1.8} /></span>
+                    {t.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+        {extras.length > 0 && (
+          <ul className="mt-5 divide-y divide-line-soft overflow-hidden rounded-[16px] border border-line-soft bg-surface">
+            {extras.map(t => (
+              <li key={t.href}><Link href={t.href} className="flex items-center gap-3 px-4 py-3.5 text-[15px] font-medium"><Icon name={t.icon} className="size-5 text-muted" /><span className="flex-1">{t.label}</span><Icon name="chevron-right" className="size-4 text-faint" /></Link></li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <Card className="mt-5 divide-y divide-line overflow-hidden">
         <ListRow icon="shield-check" title="ID verification" right={profile?.is_verified ? <Pill tone="green">Verified</Pill> : <span className="text-sm text-muted">Get verified</span>} href={profile?.is_verified ? undefined : '/help'} />
