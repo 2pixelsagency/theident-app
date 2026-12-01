@@ -27,16 +27,18 @@ const card = 'rounded-[24px] border border-line-soft bg-surface shadow-[0_1px_0_
 export default function AgentDashboard() {
   const { id, profile, name } = useMe()
   const [q, setQ] = useState('')
+  const [view, setView] = useState<'all' | 'action' | 'job' | 'free'>('all')
+  const [all, setAll] = useState(false)
   const { data } = useAsync(async () => {
     const links = await loadClientLinks(id)
     const clients = links.filter(l => l.status === 'active').map(l => l.client!)
     const from = new Date(), to = new Date(Date.now() + 7 * 864e5)
     const [apps, soon, { data: roles }] = await Promise.all([
       loadClientApps(clients.map(c => c.id)),
-      Promise.all(clients.slice(0, 60).map(c => loadDiary(c.id, from, to).then(items => items.map(i => ({ ...i, id: c.id + i.id, client: c }))))),
+      loadDiary(clients.map(c => c.id), from, to).then(items => { const by = new Map(clients.map(c => [c.id, c])); return items.filter(i => by.has(i.pid!)).map(i => ({ ...i, id: i.pid + i.id, client: by.get(i.pid!)! })) }),
       supabase.from('jobs').select(JOB_SELECT).eq('is_published', true).eq('visibility', 'agents').or('application_deadline.is.null,application_deadline.gte.' + toISODate(new Date())).order('created_at', { ascending: false }).limit(6),
     ])
-    return { clients, pending: links.length - clients.length, apps, soon: soon.flat().sort((a, b) => a.date.localeCompare(b.date)), roles: (roles || []) as unknown as Job[] }
+    return { clients, pending: links.length - clients.length, apps, soon: soon.sort((a, b) => a.date.localeCompare(b.date)), roles: (roles || []) as unknown as Job[] }
   }, [id])
 
   const rows = useMemo(() => (data?.clients || []).map(c => {
@@ -49,7 +51,9 @@ export default function AgentDashboard() {
   const totals = Object.fromEntries(STAGES.map(s => [s.key, rows.reduce((n, r) => n + r.counts[s.key], 0)])) as Record<string, number>
   const live = STAGES.reduce((n, s) => n + totals[s.key], 0)
   const needle = q.trim().toLowerCase()
-  const shown = rows.filter(r => !needle || [clientName(r.c), r.c.what_i_do, r.c.location].join(' ').toLowerCase().includes(needle))
+  const filtered = rows.filter(r => !needle || [clientName(r.c), r.c.what_i_do, r.c.location].join(' ').toLowerCase().includes(needle))
+    .filter(r => view === 'all' || (view === 'action' ? r.counts.self_tape + r.counts.recall > 0 : view === 'job' ? r.counts.booked > 0 : r.c.availability_status === 'available' && !r.counts.booked))
+  const shown = all || needle ? filtered : filtered.slice(0, 12)
   const hour = new Date().getHours()
   const kpis = [
     { label: 'Clients', value: data?.clients.length, note: data?.pending ? data.pending + ' waiting to accept' : 'On your list', icon: 'users', href: '/clients' },
@@ -109,8 +113,15 @@ export default function AgentDashboard() {
         {/* The list */}
         <section className={card}>
           <div className="flex items-center justify-between gap-4 px-6 pb-3 pt-5">
-            <h2 className="text-[18px] font-semibold">Your list</h2>
-            <label className="relative w-[260px]">
+            <div className="flex items-center gap-4">
+              <h2 className="text-[18px] font-semibold">Your list</h2>
+              <div className="flex gap-1 rounded-full bg-sand p-1">
+                {([['all', 'Everyone'], ['action', 'Needs action'], ['job', 'On a job'], ['free', 'Available']] as const).map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => { setView(v); setAll(false) }} className={cx('h-8 rounded-full px-3 text-[13px] font-semibold transition', view === v ? 'bg-surface text-ink shadow-card' : 'text-muted-strong hover:text-ink')}>{l}</button>
+                ))}
+              </div>
+            </div>
+            <label className="relative w-[240px]">
               <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
               <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search clients" aria-label="Search clients" className="h-10 w-full rounded-full border border-line bg-field pl-9 pr-3 text-[14px] outline-none focus:border-green" />
             </label>
@@ -138,7 +149,7 @@ export default function AgentDashboard() {
                         </span>
                       )}
                     </td>
-                    <td className="px-3 text-[13px]">{next ? <><span className="font-medium">{KIND_LABEL[next.kind]}</span><span className="block text-muted">{fmtDate(next.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span></> : <span className="text-muted">—</span>}</td>
+                    <td className="whitespace-nowrap px-3 text-[13px]">{next ? <><span className="font-medium">{KIND_LABEL[next.kind]}</span><span className="block text-muted">{fmtDate(next.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span></> : <span className="text-muted">—</span>}</td>
                     <td className="px-3">{counts.booked ? <Badge tone="forest">On a job</Badge> : c.availability_status === 'available' ? <Badge tone="green">Available</Badge> : <Badge>—</Badge>}</td>
                     <td className="pr-4"><Link href={'/clients/' + c.id} aria-label={'Open ' + clientName(c)} className="flex size-8 items-center justify-center rounded-full text-faint hover:bg-chip hover:text-ink"><Icon name="chevron-right" className="size-4" /></Link></td>
                   </tr>
@@ -146,6 +157,10 @@ export default function AgentDashboard() {
               </tbody>
             </table>
           )}
+          {data && filtered.length > shown.length && (
+            <button type="button" onClick={() => setAll(true)} className="w-full border-t border-line-soft py-3.5 text-[14px] font-semibold text-green-ink hover:bg-sand/40">Show all {filtered.length}</button>
+          )}
+          {data && rows.length > 0 && filtered.length === 0 && <p className="px-6 pb-6 pt-2 text-center text-[14px] text-muted">No one here.</p>}
         </section>
       </div>
 

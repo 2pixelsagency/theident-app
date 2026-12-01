@@ -25,7 +25,7 @@ export default function FindPage() {
   const router = useRouter()
   const params = useSearchParams()
   const { id, role } = useMe()
-  const tab: Tab = params.get('tab') === 'side' ? 'side' : 'roles'
+  const tab: Tab = params.get('tab') === 'side' && role !== 'agent' ? 'side' : 'roles'
   const [q, setQ] = useState(() => params.get('q') || '')
   // null = not chosen yet: My roles when you've set preferences, otherwise everything
   const [pickedView, setView] = useState<View | null>(() => (params.get('view') === 'mine' ? 'mine' : null))
@@ -129,7 +129,7 @@ export default function FindPage() {
     <>
       <PageHeader title="Find" />
       <div className="px-4 pb-24">
-        <FindTabs value={tab} onChange={v => v === 'people' ? router.replace('/talent', { scroll: false }) : setTab(v)} />
+        <FindTabs rolesOnly={role === 'agent'} value={tab} onChange={v => v === 'people' ? router.replace('/talent', { scroll: false }) : setTab(v)} />
         <div className="mt-3" data-tour="find-search"><SearchField value={q} onChange={setQ} placeholder={tab === 'side' ? 'Teaching, promo, modelling, events…' : 'Search roles, skills, locations…'} /></div>
 
         {tab === 'roles' && role === 'performer' && (
