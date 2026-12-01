@@ -31,6 +31,11 @@ export default function NewCastChatPage() {
     const ids = new Set((conns || []).map(c => (c.requester_id === me ? c.receiver_id : c.requester_id)))
     const notes = new Map<string, string>()
     let productions: Production[] = []
+    if (role === 'agent') {
+      // Agents: their clients are always there to message
+      const { data: clients } = await supabase.from('agent_clients').select('client_id').eq('agent_id', me).eq('status', 'active')
+      for (const c of clients || []) { ids.add(c.client_id); notes.set(c.client_id, 'your client') }
+    }
     if (role === 'caster') {
       const { data: jobs } = await supabase.from('jobs').select('id, project_in, project_role, job_title, is_side_hustle, production_company').eq('created_by', me).order('created_at', { ascending: false })
       productions = (jobs || []).map(j => ({ id: j.id, title: jobTitle(j) }))

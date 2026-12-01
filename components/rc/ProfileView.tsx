@@ -134,7 +134,7 @@ function Head({ title, owner, edit, count }: { title: string; owner?: boolean; e
 // The headshot bleeds to the very top of the screen, behind the status bar / notch; controls float over it.
 export default function ProfileView(props: ProfileViewProps) {
   // Casting accounts get their own company-style page
-  if (props.data.profile?.account_role === 'caster') return <CastingProfile {...props} />
+  if (props.data.profile?.account_role === 'caster' || props.data.profile?.account_role === 'agent') return <CastingProfile {...props} />
   return <PerformerProfile {...props} />
 }
 

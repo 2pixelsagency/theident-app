@@ -16,7 +16,7 @@ export const PLANS = {
   },
 } as const
 export type PlanKind = keyof typeof PLANS
-export const planFor = (role: string | null | undefined): PlanKind => (role === 'caster' ? 'casting' : 'performer')
+export const planFor = (role: string | null | undefined): PlanKind => (role === 'caster' || role === 'agent' ? 'casting' : 'performer')
 
 // Graduate price: performers who graduated (drama, dance or music school) this year or in the last 2 years
 export const GRADUATE_YEARS = 2
@@ -27,7 +27,7 @@ export function isRecentGraduate(p: GradFields | null | undefined) {
 }
 // The graduate price needs a verified graduation (school email or proof checked by us)
 export const planForProfile = (role: string | null | undefined, p?: GradFields | null): PlanKind =>
-  role === 'caster' ? 'casting' : isRecentGraduate(p) && p?.graduate_verified ? 'graduate' : 'performer'
+  role === 'caster' || role === 'agent' ? 'casting' : isRecentGraduate(p) && p?.graduate_verified ? 'graduate' : 'performer'
 export const price = (pence: number) => '£' + (pence / 100).toFixed(2)
 
 type PlanFields = { is_demo?: boolean; plan_status?: string | null; plan_period_end?: string | null; plan_grace_until?: string | null }

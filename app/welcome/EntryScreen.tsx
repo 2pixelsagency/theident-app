@@ -11,7 +11,7 @@ import { dashboardFor, startSignup, type Role } from '@/lib/rc/onboarding'
 import { authRedirect } from '@/lib/rc/authRedirect'
 import { PLANS, TRIAL_DAYS, price } from '@/lib/rc/plans'
 
-type Side = 'perform' | 'cast'
+type Side = 'perform' | 'cast' | 'agent'
 
 // The log-in screen: a clean centred form on Paper (photo heroes set aside for now). The Perform / Cast
 // toggle is the user choosing their side: it swaps the copy in place and carries through to both Log in (→ that side's dashboard)
@@ -39,8 +39,17 @@ const SIDES: Record<Side, { role: Role; label: string; hero: string; position: s
     title: ['Find your cast,', 'in one place.'],
     sub: 'Post roles, review self-tapes, and book talent — audition to offer, all in one app.',
   },
+  agent: {
+    role: 'agent',
+    label: 'Agent',
+    hero: '/casting-hero.png',
+    position: 'center 22%',
+    banner: 'Representing talent?',
+    title: ['Your whole list,', 'in one place.'],
+    sub: 'See agents-only roles, submit your clients and see who’s doing what in one diary.',
+  },
 }
-const ORDER: Side[] = ['perform', 'cast']
+const ORDER: Side[] = ['perform', 'cast', 'agent']
 // Pill slides over 400ms; hero photo, banner and copy cross-fade over ~280ms (both ease-out, no overshoot)
 const SLIDE = 'duration-[400ms] ease-out'
 const FADE = 'duration-[280ms] ease-out will-change-[opacity]'
@@ -48,7 +57,7 @@ const FADE = 'duration-[280ms] ease-out will-change-[opacity]'
 export default function EntryScreen() {
   const router = useRouter()
   const params = useSearchParams()
-  const [side, setSide] = useState<Side>(params.get('side') === 'cast' ? 'cast' : 'perform')
+  const [side, setSide] = useState<Side>(params.get('side') === 'cast' ? 'cast' : params.get('side') === 'agent' ? 'agent' : 'perform')
   // ?mode=signup (Get started / Join): the same screen as a sign-up, so it isn't a duplicate of Log in
   const [mode, setMode] = useState<'login' | 'signup'>(params.get('mode') === 'signup' ? 'signup' : 'login')
   const [email, setEmail] = useState('')
@@ -88,7 +97,7 @@ export default function EntryScreen() {
     }
     // Accounts are one type for good: log in to the side the account belongs to, whichever toggle was showing
     const { data: p } = await supabase.from('profiles').select('first_name, account_role').eq('id', data.user.id).maybeSingle()
-    const side: Role = p?.account_role === 'caster' ? 'caster' : 'performer'
+    const side: Role = p?.account_role === 'caster' || p?.account_role === 'agent' ? p.account_role : 'performer'
     // Never finished onboarding → pick up at question 1
     if (!p?.first_name) { startSignup(side); router.replace('/start/profile'); return }
     router.replace(dashboardFor(side))
@@ -119,12 +128,12 @@ export default function EntryScreen() {
           <LogoMark className="size-5" />The Ident
         </Link>
 
-        {/* Perform / Cast: the side carries through to Log in and Sign up */}
-        <div role="group" aria-label="I want to" className="relative mt-8 grid w-fit grid-cols-2 rounded-full bg-sand-2 p-1">
-          <span aria-hidden="true" className={cx('absolute bottom-1 left-1 top-1 w-[calc(50%-4px)] rounded-full bg-forest transition-transform', SLIDE, side === 'cast' && 'translate-x-full')} />
+        {/* Perform / Cast / Agent: the side carries through to Log in and Sign up */}
+        <div role="group" aria-label="I want to" className="relative mt-8 grid w-fit grid-cols-3 rounded-full bg-sand-2 p-1">
+          <span aria-hidden="true" className={cx('absolute bottom-1 left-1 top-1 w-[calc((100%-8px)/3)] rounded-full bg-forest transition-transform', SLIDE)} style={{ transform: `translateX(${ORDER.indexOf(side) * 100}%)` }} />
           {ORDER.map(k => (
             <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)}
-              className={cx('relative z-10 h-10 w-[120px] rounded-full text-[14px] font-semibold transition-colors', SLIDE, side === k ? 'text-bg' : 'text-muted-strong')}>
+              className={cx('relative z-10 h-10 w-[96px] rounded-full text-[14px] font-semibold transition-colors', SLIDE, side === k ? 'text-bg' : 'text-muted-strong')}>
               {SIDES[k].label}
             </button>
           ))}
@@ -150,9 +159,9 @@ export default function EntryScreen() {
         {mode === 'signup' ? (
           <>
             <button type="button" onClick={() => signUp(s.role)} className="mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-forest text-[15px] font-semibold text-bg transition-colors hover:bg-lime hover:text-ink active:scale-[0.99]">
-              Create a {s.role === 'caster' ? 'casting' : 'performer'} account <Icon name="arrow-right" strokeWidth={2} className="size-4" />
+              Create {s.role === 'caster' ? 'a casting' : s.role === 'agent' ? 'an agency' : 'a performer'} account <Icon name="arrow-right" strokeWidth={2} className="size-4" />
             </button>
-            <p className="mt-3 text-center text-[12px] text-muted">{TRIAL_DAYS} days free, then {price(PLANS[s.role === 'caster' ? 'casting' : 'performer'].pence)} a month{s.role === 'caster' ? '' : ' (' + price(PLANS.graduate.pence) + ' for recent graduates)'}. Cancel anytime.</p>
+            <p className="mt-3 text-center text-[12px] text-muted">{TRIAL_DAYS} days free, then {price(PLANS[s.role === 'performer' ? 'performer' : 'casting'].pence)} a month{s.role !== 'performer' ? '' : ' (' + price(PLANS.graduate.pence) + ' for recent graduates)'}. Cancel anytime.</p>
             <div className="mt-8 flex w-full items-center gap-3 text-[12px] uppercase tracking-[0.12em] text-muted"><span className="h-px flex-1 bg-line-strong" />Have an account?<span className="h-px flex-1 bg-line-strong" /></div>
             <button type="button" onClick={() => setMode('login')} className={cx(outline, 'mt-4')}>Log in</button>
           </>
@@ -178,7 +187,7 @@ export default function EntryScreen() {
 
         <div className="mt-8 flex w-full items-center gap-3 text-[12px] uppercase tracking-[0.12em] text-muted"><span className="h-px flex-1 bg-line-strong" />New here?<span className="h-px flex-1 bg-line-strong" /></div>
         <button type="button" onClick={() => setMode('signup')} className={cx(outline, 'mt-4')}>
-          Create a {s.role === 'caster' ? 'casting' : 'performer'} account
+          Create {s.role === 'caster' ? 'a casting' : s.role === 'agent' ? 'an agency' : 'a performer'} account
         </button>
           </>
         )}

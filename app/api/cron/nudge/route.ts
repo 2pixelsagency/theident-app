@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     if (!user?.email || user.email.endsWith('@pending.theident.me') || !user.last_sign_in_at) continue
     // Mark first so a retry or overlapping run can never send twice
     await db.from('profiles').update({ nudge_sent_at: new Date().toISOString() }).eq('id', p.id)
-    if (await sendEmail(user.email, 'Have you forgotten about us?', nudgeEmail({ firstName: p.first_name, caster: p.account_role === 'caster' }))) sent++
+    if (await sendEmail(user.email, 'Have you forgotten about us?', nudgeEmail({ firstName: p.first_name, caster: p.account_role === 'caster' || p.account_role === 'agent' }))) sent++
   }
   return NextResponse.json({ checked: rows?.length || 0, sent })
 }

@@ -14,7 +14,7 @@ import { useIsDesktop } from '@/lib/rc/useIsDesktop'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import WeekStrip from '@/components/rc/WeekStrip'
-import { Button, Card, PageLoading, Pill, Progress, SectionTitle } from '@/components/rc/ui'
+import { Avatar, Button, Card, PageLoading, Pill, Progress, SectionTitle } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
@@ -22,10 +22,13 @@ import { blockProgress, currentWeek, loadActiveBlock } from '@/lib/rc/blocks'
 import { kindsByDay, loadDiary } from '@/lib/rc/diary'
 import { daysUntil, fmtTimeOfDay, parseDate, toISODate, weekDays } from '@/lib/rc/format'
 import { PIPELINE_SELECT, jobSub, jobTitle, stageOf, type PipelineApp } from '@/lib/rc/pipeline'
+import JobCard from '@/components/rc/JobCard'
+import { JOB_SELECT, type Job } from '@/lib/rc/jobs'
+import { clientName, loadClientLinks } from '@/lib/rc/agency'
 
 export default function HomePage() {
   const { role } = useMe()
-  return role === 'caster' ? <CasterHome /> : <PerformerHome />
+  return role === 'caster' ? <CasterHome /> : role === 'agent' ? <AgentHome /> : <PerformerHome />
 }
 
 /* ---------------- Performer ---------------- */
@@ -174,6 +177,65 @@ function LiveCard({ app, shows, now }: { app: PipelineApp; shows: { title: strin
         </Link>
       )}
     </Card>
+  )
+}
+
+/* ---------------- Agent ---------------- */
+
+function AgentHome() {
+  const { id, profile } = useMe()
+  const { data } = useAsync(async () => {
+    const links = await loadClientLinks(id)
+    const clients = links.filter(l => l.status === 'active').map(l => l.client!)
+    const from = new Date(), to = new Date(Date.now() + 7 * 864e5)
+    const [soon, { data: agentsOnly }] = await Promise.all([
+      Promise.all(clients.slice(0, 40).map(c => loadDiary(c.id, from, to).then(items => items.map(i => ({ ...i, id: c.id + i.id, client: c }))))),
+      supabase.from('jobs').select(JOB_SELECT).eq('is_published', true).eq('visibility', 'agents').or('application_deadline.is.null,application_deadline.gte.' + toISODate(new Date())).order('created_at', { ascending: false }).limit(5),
+    ])
+    return { clients: clients.length, pending: links.length - clients.length, soon: soon.flat().sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6), agentsOnly: (agentsOnly || []) as unknown as Job[] }
+  }, [id])
+  const sub = (profile?.company_name ? profile.company_name + ' · ' : '') + (data ? data.clients + ' client' + (data.clients === 1 ? '' : 's') : '')
+
+  return (
+    <>
+      <HomeHeader subline={sub || undefined} />
+      <VerifyBanner />
+      <div className="px-4">
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Link href="/clients" className="rounded-[var(--radius)] border border-line bg-surface p-4 shadow-card">
+            <span className="block text-[26px] font-semibold leading-none">{data ? data.clients : '–'}</span>
+            <span className="mt-1.5 block text-[13px] text-muted">clients{data?.pending ? ' · ' + data.pending + ' waiting' : ''}</span>
+          </Link>
+          <Link href="/clients/diary" className="flex flex-col justify-between rounded-[var(--radius)] bg-forest p-4 text-bg">
+            <Icon name="calendar" className="size-5" />
+            <span className="mt-3 text-[14px] font-semibold">Agency diary</span>
+          </Link>
+        </div>
+
+        <SectionTitle title="Coming up this week" action="Diary" href="/clients/diary" />
+        {!data ? <div className="h-[120px] animate-pulse rounded-[var(--radius)] bg-chip" /> : data.soon.length === 0 ? (
+          <Card className="p-5 text-center text-sm text-muted">{data.clients ? 'Nothing in the diary for your clients this week.' : <>Add your clients to see their self-tapes, recalls and bookings here. <Link href="/clients?add=1" className="font-semibold text-green-ink">Add a client</Link></>}</Card>
+        ) : (
+          <Card className="divide-y divide-line overflow-hidden">
+            {data.soon.map(i => (
+              <Link key={i.id} href={'/clients/' + i.client.id} className="flex items-center gap-3 px-4 py-3">
+                <Avatar src={i.client.picture_url} name={clientName(i.client)} size={36} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{i.title}</span><span className="block truncate text-[13px] text-muted">{clientName(i.client)} · {i.sub}</span></span>
+              </Link>
+            ))}
+          </Card>
+        )}
+
+        {data && data.agentsOnly.length > 0 && (
+          <>
+            <SectionTitle title="Agents-only roles" action="All roles" href="/find" />
+            <ul className="space-y-3">{data.agentsOnly.map(j => <JobCard key={j.id} job={j} />)}</ul>
+          </>
+        )}
+        <LatestJobs limit={3} title="Latest roles" />
+        <div className="h-6" />
+      </div>
+    </>
   )
 }
 

@@ -9,6 +9,8 @@ import { useAsync } from '@/lib/rc/useAsync'
 import { JOB_SELECT, closesLabel, loadPosters, type Job } from '@/lib/rc/jobs'
 import { STAGE_META, jobTitle, stageOf } from '@/lib/rc/pipeline'
 import JobBody from '@/components/rc/JobBody'
+import SubmitClients from '@/components/rc/SubmitClients'
+import { useState } from 'react'
 
 
 export default function JobDetailPage() {
@@ -16,6 +18,7 @@ export default function JobDetailPage() {
   const router = useRouter()
   const goBack = useGoBack('/find')
   const me = useMe()
+  const [submitting, setSubmitting] = useState(false)
 
   const { data, loading, mutate } = useAsync(async () => {
     const { data: job } = await supabase.from('jobs').select(JOB_SELECT).eq('id', jobId).maybeSingle()
@@ -81,7 +84,9 @@ export default function JobDetailPage() {
         <button type="button" onClick={toggleSave} aria-label={saved ? 'Remove from saved' : 'Save job'} className={cx('inline-flex size-14 shrink-0 items-center justify-center rounded-[14px] border border-line', saved && 'text-green')}>
           <Icon name="bookmark" className={cx('size-5', saved && 'fill-current')} />
         </button>
-        {mine ? <Button size="lg" variant="dark" className="flex-1" href={'/postings/' + j.id}>Review submissions</Button>
+        {me.role === 'agent' ? (closes === 'Closed' ? <Button size="lg" variant="outline" className="flex-1" disabled>Applications closed</Button>
+          : <Button size="lg" className="flex-1" icon="users" onClick={() => setSubmitting(true)}>Submit clients</Button>)
+          : mine ? <Button size="lg" variant="dark" className="flex-1" href={'/postings/' + j.id}>Review submissions</Button>
           : app ? (
             <Button size="lg" variant="outline" className="flex-1" href={'/castings?focus=' + app.id}>
               <Pill tone={STAGE_META[stageOf({ status: app.status as never, outcome: app.outcome })].tone}>{STAGE_META[stageOf({ status: app.status as never, outcome: app.outcome })].label}</Pill> Track application
@@ -89,6 +94,7 @@ export default function JobDetailPage() {
           ) : closes === 'Closed' ? <Button size="lg" variant="outline" className="flex-1" disabled>Applications closed</Button>
           : <Button size="lg" className="flex-1" trailingIcon="arrow-right" onClick={apply}>{j.is_side_hustle ? 'I’m interested' : 'Apply now'}</Button>}
       </div>
+      {me.role === 'agent' && <SubmitClients open={submitting} onClose={() => setSubmitting(false)} job={j} agent={{ id: me.id, agency: me.profile?.company_name || me.name }} />}
     </>
   )
 }

@@ -16,7 +16,7 @@ import type { Credit, FullProfileData, Person, Reel } from '@/lib/rc/profile'
 // the work underneath, and the people around them on the right. White cards on paper, one green, no effects.
 export default function PortfolioProfile({ data, onShare }: { data: FullProfileData; onShare: () => void }) {
   const p = data.profile!
-  const { reels, skills, credits, brands, testimonials, gallery, training, hair, eyes, family, shared } = data
+  const { reels, skills, credits, brands, testimonials, gallery, training, hair, eyes, connected, shared } = data
   const name = fullName(p) || 'Performer'
   const first = p.first_name || name.split(' ')[0]
   const craft = craftTag(p)
@@ -41,9 +41,9 @@ export default function PortfolioProfile({ data, onShare }: { data: FullProfileD
     ['Vocal range', p.vocal_range], ['Nationality', p.nationalities?.join(', ')], ['Age', data.age != null && p.show_age ? String(data.age) : null],
   ] as const).filter(([, v]) => !!v) as [string, string][]
 
-  const people = (family.length > 0 || shared.length > 0) && (
+  const people = (connected.length > 0 || shared.length > 0) && (
     <>
-      {family.length > 0 && <PeopleCard title="Family on The Ident" people={family} />}
+      {connected.length > 0 && <PeopleCard title={first + '’s connections'} people={connected} />}
       {shared.length > 0 && <PeopleCard title="Shared the stage with" people={shared} withProduction />}
     </>
   )
@@ -245,10 +245,10 @@ function PeopleCard({ title, people, withProduction }: { title: string; people: 
       <ul className="mt-3 space-y-1">
         {shown.map(x => (
           <li key={x.id}>
-            <Link href={x.slug ? '/performers/' + x.slug : '#'} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-2 transition hover:bg-sand">
+            <Link href={!x.slug ? '#' : x.account_role === 'caster' || x.account_role === 'agent' ? '/' + x.slug : '/performers/' + x.slug} className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-2 transition hover:bg-sand">
               <Avatar src={x.picture_url} name={fullName(x)} size={40} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold">{fullName(x)}</span>
+                <span className="block truncate text-[14px] font-semibold">{(x.account_role === 'caster' || x.account_role === 'agent') && x.company_name ? x.company_name : fullName(x)}</span>
                 <span className="block truncate text-[12px] text-muted">{withProduction && x.production ? x.production : x.what_i_do || 'Performer'}</span>
               </span>
             </Link>

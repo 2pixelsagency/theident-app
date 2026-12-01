@@ -14,6 +14,6 @@ export default async function SlugPage({ params }: Props) {
   const { slug } = await params
   const r = await loadPublic(slug)
   if (!r) notFound()
-  if (r.full.profile!.account_role !== 'caster') permanentRedirect('/performers/' + slug)
+  if (r.full.profile!.account_role !== 'caster' && r.full.profile!.account_role !== 'agent') permanentRedirect('/performers/' + slug)
   return <PublicProfile slug={slug} base="/" />
 }

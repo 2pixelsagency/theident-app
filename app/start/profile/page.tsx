@@ -47,7 +47,8 @@ export default function CreateProfile() {
     return next
   })
 
-  const isCaster = d.role === 'caster'
+  const isCaster = d.role === 'caster' || d.role === 'agent'
+  const isAgent = d.role === 'agent'
   const fullName = [d.firstName, d.lastName].filter(Boolean).join(' ')
   const setName = (v: string) => {
     const [first, ...rest] = v.split(' ')
@@ -96,7 +97,7 @@ export default function CreateProfile() {
 
   const go = (to: number) => { setQ(to); window.scrollTo(0, 0) }
   const next = () => {
-    if (!valid) { toast(step === 0 ? 'Add your name' : isCaster ? 'Add your company or production' : step === 2 ? 'Check your playing age — the first number should be the lower one' : 'Pick at least one'); return }
+    if (!valid) { toast(step === 0 ? 'Add your name' : isCaster ? (isAgent ? 'Add your agency name' : 'Add your company or production') : step === 2 ? 'Check your playing age — the first number should be the lower one' : 'Pick at least one'); return }
     if (step < last) go(step + 1)
     else finish()
   }
@@ -133,7 +134,7 @@ export default function CreateProfile() {
 
   const nameQuestion = (
     <>
-      {title(isCaster ? 'Let’s set up your casting profile' : 'What’s your name?', isCaster ? 'Ready to post in under a minute. First, who are you?' : 'Casting-ready in under a minute. Add a headshot if you have one to hand.')}
+      {title(isAgent ? 'Let’s set up your agency' : isCaster ? 'Let’s set up your casting profile' : 'What’s your name?', isAgent ? 'Ready in under a minute. First, who are you?' : isCaster ? 'Ready to post in under a minute. First, who are you?' : 'Casting-ready in under a minute. Add a headshot if you have one to hand.')}
       <div className="mt-6 flex items-end gap-4">
         <button type="button" onClick={() => fileRef.current?.click()} aria-label="Add photo"
           className="upload flex size-[88px] shrink-0 flex-col items-center justify-center overflow-hidden !rounded-full text-muted">
@@ -271,17 +272,17 @@ export default function CreateProfile() {
   const caster = [
     nameQuestion,
     <>
-      {title('What company or production?', 'Shown on your postings so talent knows who’s casting.')}
-      <Field label="Company or production" className="mt-6" value={d.companyName} onChange={e => update({ companyName: e.target.value })} placeholder="e.g. Seaside Productions" autoComplete="organization" autoFocus />
+      {title(isAgent ? 'What’s your agency called?' : 'What company or production?', isAgent ? 'Shown to your clients and to casting when you submit.' : 'Shown on your postings so talent knows who’s casting.')}
+      <Field label={isAgent ? 'Agency' : 'Company or production'} className="mt-6" value={d.companyName} onChange={e => update({ companyName: e.target.value })} placeholder={isAgent ? 'e.g. Northern Lights Management' : 'e.g. Seaside Productions'} autoComplete="organization" autoFocus />
     </>,
     <>
-      {title('What do you cast?', 'Pick any — we’ll tailor your talent search.')}
+      {title(isAgent ? 'Who do you represent?' : 'What do you cast?', isAgent ? 'Pick any — it helps us show you the right roles.' : 'Pick any — we’ll tailor your talent search.')}
       <div className="mt-6 flex flex-wrap gap-2">
         {CASTER_FOCUS.map(c => <Chip key={c} selected={d.crafts.includes(c)} onClick={() => update({ crafts: toggleIn(d.crafts, c) })}>{c}{d.crafts.includes(c) && ' ✓'}</Chip>)}
       </div>
     </>,
     <>
-      {title('Where are you based?', 'So talent nearby can find your roles.')}
+      {title('Where are you based?', isAgent ? 'So performers and casting nearby can find you.' : 'So talent nearby can find your roles.')}
       {locationField}
     </>,
   ]

@@ -63,7 +63,7 @@ async function sendWelcome(db: SupabaseClient<any, 'public', any>, id: string) {
   if (!p || p.welcome_sent_at) return
   const { data: { user } } = await db.auth.admin.getUserById(id)
   if (!user?.email) return
-  if (await sendEmail(user.email, 'Welcome to The Ident', welcomeEmail({ firstName: p.first_name, caster: p.account_role === 'caster' }))) {
+  if (await sendEmail(user.email, 'Welcome to The Ident', welcomeEmail({ firstName: p.first_name, caster: p.account_role === 'caster' || p.account_role === 'agent' }))) {
     await db.from('profiles').update({ welcome_sent_at: new Date().toISOString() }).eq('id', id)
   }
 }

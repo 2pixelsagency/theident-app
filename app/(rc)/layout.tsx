@@ -14,9 +14,9 @@ import HomeSidebar from '@/components/rc/HomeSidebar'
 import { useIsDesktop } from '@/lib/rc/useIsDesktop'
 
 // Screens that use the full desktop width
-const WIDE = /^\/(home|find|classes|postings|talent|digs|whats-on|castings|chats|inbox|todo|blocks|diary|pay|tax|money)\/?$/
+const WIDE = /^\/(home|clients|find|classes|postings|talent|digs|whats-on|castings|chats|inbox|todo|blocks|diary|pay|tax|money)\/?$/
 // Wide screens that also get the sticky profile sidebar (Home draws its own)
-const ASIDE = /^\/(find|classes|postings|talent|digs|whats-on|castings|chats|inbox|todo|blocks|diary|pay|tax|money)\/?$/
+const ASIDE = /^\/(find|clients|classes|postings|talent|digs|whats-on|castings|chats|inbox|todo|blocks|diary|pay|tax|money)\/?$/
 
 function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -49,8 +49,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       </div>
       {showNav && <BottomNav />}
       <Toaster />
-      {profile && hasPlan && <PushModal caster={role === 'caster'} />}
-      {profile && hasPlan && <SetupFlow caster={role === 'caster'} />}
+      {profile && hasPlan && <PushModal caster={role !== 'performer'} />}
+      {profile && hasPlan && <SetupFlow caster={role !== 'performer'} />}
     </>
   )
 }

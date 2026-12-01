@@ -3,7 +3,9 @@ import { supabase } from '@/lib/supabase'
 // Onboarding runs before the account exists (role → profile → account), so the
 // answers are kept on the device and written to the profile once signed in.
 
-export type Role = 'performer' | 'caster'
+export type Role = 'performer' | 'caster' | 'agent'
+// Casting and agency accounts both have a company-style profile (company_name = production company or agency)
+export const isBusiness = (r: string | null | undefined) => r === 'caster' || r === 'agent'
 
 export type OnboardingDraft = {
   role: Role
@@ -104,7 +106,7 @@ export async function applyDraft(uid: string): Promise<{ ok: boolean; error?: st
     last_name: d.lastName.trim() || null,
     location: d.location.trim() || null,
     what_i_do: d.crafts.length ? d.crafts.join(', ') : null,
-    company_name: d.role === 'caster' ? d.companyName.trim() || null : null,
+    company_name: isBusiness(d.role) ? d.companyName.trim() || null : null,
     availability_status: d.role === 'performer' && d.openToWork ? 'available' : null,
     is_graduate: d.role === 'performer' && d.isGraduate,
     graduate_school: d.isGraduate ? d.graduateSchool.trim() || null : null,
@@ -151,7 +153,7 @@ export function dashboardFor(_role?: Role | null) {
 }
 
 export function isRole(v: unknown): v is Role {
-  return v === 'performer' || v === 'caster'
+  return v === 'performer' || v === 'caster' || v === 'agent'
 }
 
 // Sign up from the entry screen: the Perform/Cast toggle already chose the side, so go straight to

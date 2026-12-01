@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Icon from '@/components/rc/Icon'
@@ -53,6 +54,8 @@ export default function ApplyPage() {
     return { job: j, poster: posters.get(j?.created_by || ''), reels: (reels || []) as Reel[], existing }
   }, [jobId, me.id])
 
+  // Agents submit clients from the role page instead of applying themselves
+  if (me.role === 'agent') return <><BackHeader title="Apply" /><div className="px-4 pt-10 text-center"><p className="text-muted">Agents submit clients from the role.</p><Link href={'/find/' + jobId} className="mt-4 inline-block font-semibold text-green-ink">Back to the role</Link></div></>
   if (loading) return <><BackHeader title="Apply" /><PageLoading /></>
   if (!data?.job) return <><BackHeader title="Apply" /><Empty icon="briefcase" title="This listing isn’t available" /></>
   if (data.existing) return <><BackHeader title="Apply" /><Empty icon="check-circle" title="You’ve already applied" sub="Follow its progress in Castings." action={<Button size="sm" variant="dark" href={'/castings?focus=' + data.existing.id}>Track application</Button>} /></>

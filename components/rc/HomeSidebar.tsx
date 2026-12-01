@@ -19,7 +19,7 @@ const endLabel = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateStrin
 export default function HomeSidebar() {
   const me = useMe()
   const p = me.profile
-  const caster = me.role === 'caster'
+  const caster = me.role !== 'performer'
   const { data, mutate } = useAsync(async () => {
     const week = new Date(Date.now() - 7 * 864e5).toISOString()
     const [{ data: row }, comp, views, { data: shortlists }, conns] = await Promise.all([

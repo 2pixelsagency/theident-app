@@ -12,7 +12,7 @@ type Input = {
 }
 
 export function completeness(p: Input) {
-  const caster = p.role === 'caster'
+  const caster = p.role === 'caster' || p.role === 'agent'
   const items: CompletenessItem[] = caster
     ? [
         { key: 'name', label: 'Add your name', done: !!p.first_name, weight: 15, href: '/me/edit#basics' },

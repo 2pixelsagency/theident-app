@@ -36,7 +36,7 @@ export default function ChatsPage() {
       const p = byId.get(c.user_a === me ? c.user_b : c.user_a)
       const casting = role === 'caster' || p?.account_role === 'caster'
       return {
-        key: 'c' + c.id, href: '/chats/' + c.id, name: p?.company_name && p.account_role === 'caster' ? p.company_name + ' — ' + (p.first_name || 'casting') : fullName(p),
+        key: 'c' + c.id, href: '/chats/' + c.id, name: p?.company_name && (p.account_role === 'caster' || p.account_role === 'agent') ? p.company_name + ' — ' + (p.first_name || 'casting') : fullName(p),
         avatar: p?.picture_url ?? null, preview: c.last_message || 'Say hello', at: c.last_message_at, unread: unreadBy.get(c.id) || 0,
         kind: casting ? 'casting' : 'direct', verified: !!p?.is_verified,
       }
