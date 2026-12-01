@@ -14,6 +14,7 @@ import { payLabel } from '@/lib/rc/pay'
 import { jobTitle } from '@/lib/rc/pipeline'
 import { fmtDate, fullName } from '@/lib/rc/format'
 import { REEL_BUCKET_MAX, fileExt, loadVideo, recorderType, transcode } from '@/lib/rc/media'
+import { uploadDone } from '@/lib/rc/uploadDone'
 
 type Reel = { id: string; label: string | null; url: string }
 type Upload = { path: string; name: string } | null
@@ -92,6 +93,7 @@ export default function ApplyPage() {
       ;(kind === 'tape' ? setSelfTape : setCv)({ path, name: file.name })
     }
     setUploading(null)
+    if (kind !== 'cv') uploadDone(me.id, kind === 'tape' ? 'Self-tape uploaded' : 'Showreel uploaded', 'Ready to send with your application for ' + jobTitle(j) + '.', '/find/' + j.id + '/apply')
   }
 
   const pick = (kind: 'reel' | 'tape' | 'cv') => (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -51,13 +51,13 @@ function PerformerHome() {
     return { ...blockRes, apps, diary, live, todayShows, now: Date.now() }
   }, [id])
 
-  if (loading || !data) return <><HomeHeader /><PageLoading /></>
-
-  const { block, diary, live, todayShows, now } = data
+  const ready = !loading && !!data
+  const { block = null, diary = [], live = null, todayShows = [], now = 0 } = data || {}
   const subline = live && live.jobs?.start_date && live.jobs.end_date
     ? contractWeekLine(live.jobs.start_date, live.jobs.end_date, now)
     : block ? `Week ${currentWeek(block)} of your goal` : undefined
 
+  if (desktop && !ready) return <><HomeHeader /><PageLoading /></>
   if (desktop) return (
     <DesktopHome hero={<DesktopHero subline={subline} cta={{ label: 'Find roles', href: '/find' }} second={{ label: 'Your castings', href: '/castings' }} />}
       aside={<><HiringCard /><TodoList compact /></>}>
@@ -71,18 +71,22 @@ function PerformerHome() {
     </DesktopHome>
   )
 
+  // Phone: the page draws straight away (no full-screen swap). Jobs come first — applying is the point —
+  // and every section holds its space while it loads, so nothing jumps.
   return (
     <>
       <HomeHeader subline={subline} />
       <VerifyBanner />
-      <HomeCompleteness />
-      <div className="rise-stagger px-4">
+      <div className="px-4">
         {live && <LiveCard app={live} shows={todayShows} now={now} />}
         <LatestJobs limit={3} />
+      </div>
+      <HomeCompleteness />
+      <div className="px-4">
         <TodoList compact />
         <SectionTitle title="This week" action="Diary" href="/diary" />
-        <WeekStrip kinds={kindsByDay(diary)} />
-        <BlockCard block={block} />
+        {ready ? <WeekStrip kinds={kindsByDay(diary)} /> : <div className="h-[76px] animate-pulse rounded-[var(--radius)] bg-chip" />}
+        {ready && <BlockCard block={block} />}
         <HiringCard />
         <div className="h-6" />
       </div>

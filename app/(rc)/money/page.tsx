@@ -44,7 +44,7 @@ export default function MoneyPage() {
     return { payments: (payments || []) as Payment[], expenses: (expenses || []) as Expense[], owed: (invoices || []) as Invoice[], jobs }
   }, [id, ty.start, ty.end])
 
-  if (loading || !data) return <><BackHeader title="Money" /><PageLoading /></>
+  if (loading || !data) return <><BackHeader title="Earnings" /><PageLoading /></>
   const { payments, expenses, owed, jobs } = data
   const income = payments.reduce((s, p) => s + Number(p.amount), 0)
   const spent = expenses.reduce((s, e) => s + Number(e.amount), 0)
@@ -83,7 +83,7 @@ export default function MoneyPage() {
 
   return (
     <>
-      <BackHeader title="Money" right={<YearPicker years={years} value={ty} onChange={setTy} />} />
+      <BackHeader title="Earnings" right={<YearPicker years={years} value={ty} onChange={setTy} />} />
       <div className="px-4 pb-12 print:px-0">
         {/* Totals */}
         <div className="overflow-hidden rounded-[20px] border border-line-soft bg-surface shadow-card">

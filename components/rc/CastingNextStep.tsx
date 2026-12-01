@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { fullName } from '@/lib/rc/format'
 import { jobTitle, needsNda, needsTape, type PipelineApp } from '@/lib/rc/pipeline'
+import { uploadDone } from '@/lib/rc/uploadDone'
 
 const MAX_MB = 500
 const stamp = () => Date.now().toString(36)
@@ -36,7 +37,7 @@ export default function CastingNextStep({ app, onChange }: { app: PipelineApp; o
     setUploading(false)
     if (aErr) { toast('Couldn’t send your tape — try again'); return }
     onChange({ tape_sent_at: sentAt })
-    toast('Self-tape sent to casting')
+    uploadDone(me.id, 'Self-tape sent', 'Your tape for ' + (app.jobs ? jobTitle(app.jobs) : 'your casting') + ' has uploaded and gone to casting.', '/castings?focus=' + app.id)
   }
 
   if (!lockedByNda && !tape && !call) return null

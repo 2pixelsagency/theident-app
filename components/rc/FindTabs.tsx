@@ -11,7 +11,7 @@ const HREF: Record<FindTab, string> = { roles: '/find', side: '/find?tab=side', 
 export default function FindTabs({ value, onChange }: { value: FindTab; onChange?: (t: FindTab) => void }) {
   const router = useRouter()
   return (
-    <Segmented value={value} onChange={t => (onChange ? onChange(t) : router.replace(HREF[t], { scroll: false }))}
+    <Segmented id="find" value={value} onChange={t => (onChange ? onChange(t) : router.replace(HREF[t], { scroll: false }))}
       options={[{ value: 'roles', label: 'Roles' }, { value: 'side', label: 'Side hustles' }, { value: 'people', label: 'People' }]} />
   )
 }

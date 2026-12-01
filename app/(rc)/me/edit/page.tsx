@@ -20,6 +20,7 @@ import Verification from '@/components/rc/Verification'
 import CvDetails from '@/components/rc/CvDetails'
 import PhotoCropper from '@/components/rc/PhotoCropper'
 import { moveItem, saveOrder } from '@/components/rc/ProfileExtras'
+import { uploadDone } from '@/lib/rc/uploadDone'
 
 // ids from the genders table (same labels as sign-up)
 const GENDER_OPTIONS = [{ id: 7, name: 'Female' }, { id: 6, name: 'Male' }, { id: 2, name: 'Non-binary' }, { id: 3, name: 'Trans woman' }, { id: 4, name: 'Trans man' }, { id: 5, name: 'Gender non-conforming' }, { id: 1, name: 'Prefer not to say' }]
@@ -499,6 +500,7 @@ function ReelSheet({ open, onClose, uid, count, onAdded }: { open: boolean; onCl
     setBusy(false)
     if (error || !data) { toast('Couldn’t add that clip'); return }
     onAdded(data as Reel)
+    if (row.duration_s != null) uploadDone(uid, 'Your video is up', '“' + (data.label || 'Showreel') + '” has uploaded and is on your profile.', '/me')
     setUrl(''); setLabel(''); setFile(null)
     onClose()
   }

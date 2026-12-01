@@ -25,9 +25,10 @@ export default function MenuPage() {
         { href: '/digs', label: 'Theatre digs', icon: 'house' },
       ]
     : [
-        { href: '/money', label: 'Money', icon: 'pound' },
+        { href: '/preferences', label: 'Role preferences', icon: 'sliders' },
         { href: '/diary', label: 'Diary', icon: 'calendar' },
         { href: '/todo', label: 'To do', icon: 'check-square' },
+        { href: '/money', label: 'Earnings', icon: 'pound' },
         { href: '/blocks', label: 'Goals', icon: 'target' },
         { href: '/talent', label: 'People', icon: 'users' },
         { href: '/postings', label: 'Your postings', icon: 'megaphone' },

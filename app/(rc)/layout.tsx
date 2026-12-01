@@ -7,6 +7,7 @@ import { PageLoading, Toaster, cx, listenNav, trackNav } from '@/components/rc/u
 import { MeProvider, useMe } from '@/lib/rc/me'
 import { VerifyGate } from '@/components/rc/verify'
 import PushModal from '@/components/rc/PushModal'
+import SetupFlow from '@/components/rc/SetupFlow'
 import PlanPaywall from '@/components/rc/PlanPaywall'
 import Tour from '@/components/rc/Tour'
 import HomeSidebar from '@/components/rc/HomeSidebar'
@@ -49,6 +50,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       {showNav && <BottomNav />}
       <Toaster />
       {profile && hasPlan && <PushModal caster={role === 'caster'} />}
+      {profile && hasPlan && <SetupFlow caster={role === 'caster'} />}
     </>
   )
 }

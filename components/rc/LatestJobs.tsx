@@ -52,7 +52,7 @@ export default function LatestJobs({ limit = 6, title = 'Latest jobs', postHref 
           <Link href="/find" className="text-sm font-semibold text-green-ink">{data ? 'All ' + data.total : 'See all'}</Link>
         </span>
       </div>
-      {loading || !data ? <div className="h-40 animate-pulse rounded-[var(--radius)] bg-chip" /> : data.jobs.length === 0 ? (
+      {loading || !data ? <div className="space-y-3">{Array.from({ length: Math.min(limit, 3) }, (_, i) => <div key={i} className="h-[150px] animate-pulse rounded-[var(--radius)] bg-chip" />)}</div> : data.jobs.length === 0 ? (
         <Empty icon="briefcase" title="No live roles right now" sub="New roles appear here the moment they’re posted." />
       ) : (
         <ul className="space-y-3">
