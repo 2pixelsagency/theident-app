@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { fullName } from '@/lib/rc/format'
 import { Claims, ShareCasting } from './ShareCasting'
 import { AreaChart, BarChart, SplitBar } from './Charts'
+import Crm, { roleLabel } from './Crm'
 
 type Tab = 'overview' | 'safety' | 'verify' | 'members' | 'jobs' | 'digs' | 'chats' | 'admins'
 type Person = { id: string; first_name: string | null; last_name: string | null; company_name?: string | null; picture_url?: string | null }
@@ -71,7 +72,7 @@ const NAV: { key: Tab; label: string; icon: string; sub: string; badge?: (s: Sta
   { key: 'overview', label: 'Overview', icon: 'grid', sub: 'How The Ident is doing today' },
   { key: 'safety', label: 'Safety', icon: 'shield', sub: 'Flagged messages and member reports', badge: s => (s.open_flags || 0) + (s.open_reports || 0), urgent: s => (s.high_flags || 0) > 0 },
   { key: 'verify', label: 'Verification', icon: 'shield-check', sub: 'Professional and graduate checks waiting for you' },
-  { key: 'members', label: 'Members', icon: 'users', sub: 'Everyone on The Ident' },
+  { key: 'members', label: 'Members & CRM', icon: 'users', sub: 'Performers, casting and agents — plans, links, notes and export' },
   { key: 'jobs', label: 'Jobs', icon: 'briefcase', sub: 'Every listing, shared castings and claims', badge: s => s.claims_pending || 0 },
   { key: 'digs', label: 'Digs', icon: 'house', sub: 'Listings waiting for your OK', badge: s => s.digs_pending || 0 },
   { key: 'chats', label: 'Chats', icon: 'chat', sub: 'Read-only view of conversations' },
@@ -142,7 +143,7 @@ function Shell({ tab, setTab, thread, setThread }: { tab: Tab; setTab: (t: Tab) 
           {tab === 'overview' && <Overview s={stats} go={go} />}
           {tab === 'safety' && <Safety open={setThread} />}
           {tab === 'verify' && <Verify />}
-          {tab === 'members' && <Members />}
+          {tab === 'members' && <Crm suspend={suspend} unsuspend={unsuspend} />}
           {tab === 'jobs' && <Jobs />}
           {tab === 'digs' && <Digs />}
           {tab === 'chats' && <Chats open={setThread} />}
@@ -218,6 +219,9 @@ function Overview({ s, go }: { s: Stats | null; go: (t: Tab) => void }) {
         <Kpi label="Members" value={s.members} icon="users" chip="forest" note={s.new_7d ? '+' + s.new_7d + ' this week' : undefined} onClick={() => go('members')} />
         <Kpi label="Live jobs" value={s.live_jobs} icon="briefcase" chip="lime" note={s.shared_jobs ? s.shared_jobs + ' shared castings' : undefined} onClick={() => go('jobs')} />
         <Kpi label="Applications (7d)" value={s.applications_7d} icon="send" chip="mint" />
+        <Kpi label="Paying members" value={s.paying} icon="card" chip="forest" note={s.trialing ? s.trialing + ' on trial' : undefined} onClick={() => go('members')} />
+        <Kpi label="Agents" value={s.agents} icon="users" chip="mint" note={s.agent_links ? s.agent_links + ' clients linked' : undefined} onClick={() => go('members')} />
+        <Kpi label="Agents-only roles" value={s.agents_only_jobs} icon="lock" chip="lime" onClick={() => go('jobs')} />
       </div>
 
       {/* Needs you */}
@@ -246,7 +250,7 @@ function Overview({ s, go }: { s: Stats | null; go: (t: Tab) => void }) {
           {series ? <AreaChart data={series.map(d => ({ day: d.day, value: d.signups }))} unit="new members" /> : <div className="h-48 animate-pulse rounded-xl bg-chip" />}
         </Card>
         <Card title="Who’s on The Ident" sub={(s.members || 0).toLocaleString('en-GB') + ' real members'}>
-          <SplitBar parts={[{ label: 'Performers', value: s.performers || 0, color: '#2E8B6A' }, { label: 'Casting', value: s.casting || 0, color: '#C7608A' }]} />
+          <SplitBar parts={[{ label: 'Performers', value: s.performers || 0, color: '#2E8B6A' }, { label: 'Casting', value: s.casting || 0, color: '#C7608A' }, { label: 'Agents', value: s.agents || 0, color: '#6B5BD2' }]} />
           <div className="mt-5 grid grid-cols-2 gap-2 border-t border-line pt-4 text-[13px]">
             <button type="button" onClick={() => go('safety')} className="rounded-xl bg-chip/60 p-3 text-left"><span className="title block text-[20px]">{s.open_flags}</span><span className="text-muted">Open flags</span></button>
             <button type="button" onClick={() => go('members')} className="rounded-xl bg-chip/60 p-3 text-left"><span className="title block text-[20px]">{s.suspended}</span><span className="text-muted">Suspended</span></button>
@@ -284,7 +288,7 @@ function Overview({ s, go }: { s: Stats | null; go: (t: Tab) => void }) {
                 {recent.people.map(m => (
                   <tr key={m.id}>
                     <td className="py-2.5"><Link href={'/talent/' + m.id} className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-mint text-[12px] font-semibold">{(m.first_name || m.email || '?').slice(0, 1).toUpperCase()}</span><span><span className="block font-semibold">{fullName(m) || '—'}</span><span className="block text-[12px] text-muted">{m.email}</span></span></Link></td>
-                    <td className="py-2.5">{m.account_role === 'caster' ? 'Casting' : 'Performer'}</td>
+                    <td className="py-2.5">{roleLabel(m.account_role)}</td>
                     <td className="py-2.5 text-muted">{when2(m.created_at)}</td>
                     <td className="py-2.5">{m.suspended ? <span className="rounded-full bg-red px-2 py-0.5 text-[11px] font-semibold text-white">Suspended</span> : m.email_verified ? <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold">Verified</span> : <span className="rounded-full bg-chip px-2 py-0.5 text-[11px]">Unverified</span>}</td>
                   </tr>
@@ -393,53 +397,6 @@ function Safety({ open }: { open: (t: Thread) => void }) {
           )}
         </section>
       </div>
-    </div>
-  )
-}
-
-function Members() {
-  const [q, setQ] = useState('')
-  const [rows, setRows] = useState<Member[] | null>(null)
-  const load = useCallback(async (term: string) => {
-    const { data } = await supabase.rpc('admin_members', { q: term, lim: 100 })
-    setRows((data || []) as Member[])
-  }, [])
-  useEffect(() => { const t = setTimeout(() => load(q.trim()), 250); return () => clearTimeout(t) }, [q, load])
-  return (
-    <div>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, email or company…" aria-label="Search members" className="mb-4 h-11 w-full rounded-xl border border-line bg-surface px-4 text-[15px] outline-none focus:border-green" />
-      {!rows ? <PageLoading /> : (
-        <div className="overflow-x-auto rounded-[var(--radius)] border border-line bg-surface">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-chip/50 text-[12px] uppercase tracking-[0.06em] text-muted"><tr><th className="px-4 py-2.5">Member</th><th className="px-3">Role</th><th className="px-3">Joined</th><th className="px-3">Last active</th><th className="px-3">Safety</th><th className="px-3" /></tr></thead>
-            <tbody className="divide-y divide-line">
-              {rows.map(m => (
-                <tr key={m.id}>
-                  <td className="px-4 py-2.5"><Link href={'/talent/' + m.id} className="font-medium hover:underline">{fullName(m) || '—'}</Link><span className="block text-xs text-muted">{m.email}</span></td>
-                  <td className="px-3">{m.account_role === 'caster' ? 'Casting' : 'Performer'}</td>
-                  <td className="px-3 text-muted">{when(m.created_at)}</td>
-                  <td className="px-3 text-muted">{when(m.last_active)}</td>
-                  <td className="px-3">
-                    <span className="flex flex-wrap gap-1">
-                      {m.suspended && <span className="rounded-full bg-red px-2 py-0.5 text-[11px] font-semibold text-white">Suspended</span>}
-                      {m.is_minor && <span className="rounded-full bg-red-tint px-2 py-0.5 text-[11px] font-semibold text-red">Under 18</span>}
-                      {m.reports > 0 && <span className="rounded-full bg-butter px-2 py-0.5 text-[11px] font-semibold">{m.reports} report{m.reports > 1 ? 's' : ''}</span>}
-                      {m.flags > 0 && <span className="rounded-full bg-chip px-2 py-0.5 text-[11px] font-semibold">{m.flags} flag{m.flags > 1 ? 's' : ''}</span>}
-                      {m.is_demo && <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold">Demo</span>}
-                      {!m.email_verified && <span className="rounded-full bg-chip px-2 py-0.5 text-[11px]">Unverified</span>}
-                    </span>
-                  </td>
-                  <td className="px-3 text-right">
-                    {m.suspended
-                      ? <button type="button" className="text-sm font-semibold text-green-ink" onClick={async () => { if (await unsuspend(m.id)) load(q.trim()) }}>Lift</button>
-                      : <button type="button" className="text-sm font-semibold text-red" onClick={async () => { if (await suspend(m.id, fullName(m) || m.email || 'member')) load(q.trim()) }}>Suspend</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   )
 }
