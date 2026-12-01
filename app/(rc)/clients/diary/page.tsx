@@ -8,6 +8,7 @@ import { useAsync } from '@/lib/rc/useAsync'
 import { fmtDate, toISODate } from '@/lib/rc/format'
 import { KIND_COLOUR, KIND_LABEL, loadDiary, type DiaryItem, type DiaryKind } from '@/lib/rc/diary'
 import { clientName, loadClientLinks, type Client } from '@/lib/rc/agency'
+import CalendarSync from '@/components/rc/CalendarSync'
 
 type Row = DiaryItem & { client: Client }
 const WEEKS = 8
@@ -39,6 +40,7 @@ export default function AgencyDiaryPage() {
       <BackHeader title="Agency diary" back="/clients" />
       <div className="px-4 pb-16">
         <p className="text-[14px] text-muted">The next {WEEKS} weeks across your list.</p>
+        <div className="mt-3"><CalendarSync uid={id} agent /></div>
         {data.clients.length > 1 && (
           <div className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
             <Chip selected={!who} onClick={() => setWho(null)}>Everyone</Chip>

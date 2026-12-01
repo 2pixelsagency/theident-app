@@ -9,6 +9,7 @@ import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
 import { KIND_COLOUR, KIND_LABEL, kindsByDay, loadDiary, type DiaryItem, type DiaryKind } from '@/lib/rc/diary'
 import { fmtDate, toISODate } from '@/lib/rc/format'
+import CalendarSync from '@/components/rc/CalendarSync'
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const BAR: Record<DiaryKind, string> = { self_tape: 'bg-amber', recall: 'bg-green', pencil: 'bg-pencil', booked: 'bg-green-ink', other: 'bg-faint' }
@@ -44,6 +45,7 @@ export default function DiaryPage() {
     <>
       <BackHeader title="Diary" right={<IconButton icon="plus" label="Add to diary" onClick={() => setAdding(true)} />} />
       <div className="px-4 pb-8">
+        <div className="mb-3"><CalendarSync uid={id} /></div>
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between">
             <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-chip"><Icon name="chevron-left" /></button>

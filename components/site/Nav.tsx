@@ -11,6 +11,7 @@ import { hasSignedInCookie, supabase } from '@/lib/supabase'
 const NAV = [
   { href: '/performers', label: 'Performers' },
   { href: '/casting', label: 'Casting directors' },
+  { href: '/agents', label: 'Agents' },
   { href: '/jobs', label: 'Browse roles' },
   { href: '/people', label: 'Browse talent' },
   { href: '/pricing', label: 'Pricing' },
@@ -18,7 +19,7 @@ const NAV = [
 ]
 
 // Desktop: four items — the rest sit in the Explore dropdown (the phone menu lists everything)
-const MAIN = [{ href: '/performers', label: 'Performers' }, { href: '/casting', label: 'Casting' }]
+const MAIN = [{ href: '/performers', label: 'Performers' }, { href: '/casting', label: 'Casting' }, { href: '/agents', label: 'Agents' }]
 const EXPLORE = [
   { href: '/jobs', label: 'Browse roles', sub: 'Castings, auditions and paid work', icon: 'briefcase' },
   { href: '/people', label: 'Browse talent', sub: 'Performers open to work', icon: 'users' },
@@ -31,7 +32,7 @@ export default function SiteNav() {
   const pathname = usePathname()
   // The join button says who it's for: casting pages sign up casting teams; elsewhere people pick a side
   const casting = pathname.startsWith('/casting')
-  const join = casting ? { href: '/start?role=caster', label: 'Start casting' } : { href: '/welcome?mode=signup', label: 'Get started' }
+  const join = casting ? { href: '/start?role=caster', label: 'Start casting' } : pathname.startsWith('/agents') ? { href: '/start?role=agent', label: 'Join as an agent' } : { href: '/welcome?mode=signup', label: 'Get started' }
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const [signedIn, setSignedIn] = useState(false)
