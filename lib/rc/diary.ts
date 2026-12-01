@@ -6,7 +6,7 @@ import { PIPELINE_SELECT, jobTitle, stageOf, type PipelineApp } from './pipeline
 // from the castings pipeline (self-tape deadlines, recalls, pencils, bookings).
 
 export type DiaryKind = 'self_tape' | 'recall' | 'pencil' | 'booked' | 'other'
-export type DiaryItem = { id: string; date: string; endDate?: string | null; kind: DiaryKind; title: string; sub: string; href?: string }
+export type DiaryItem = { id: string; date: string; endDate?: string | null; kind: DiaryKind; title: string; sub: string; href?: string; pid?: string }
 
 export const KIND_COLOUR: Record<DiaryKind, string> = {
   self_tape: 'bg-amber',
@@ -29,18 +29,22 @@ function kindForEvent(type: string | null): DiaryKind {
   return 'other'
 }
 
-type CalRow = { id: string; title: string; description: string | null; event_type: string | null; start_date: string; end_date: string | null; start_time: string | null; location: string | null }
+type CalRow = { id: string; profile_id?: string; title: string; description: string | null; event_type: string | null; start_date: string; end_date: string | null; start_time: string | null; location: string | null }
 
-export async function loadDiary(uid: string, from: Date, to: Date): Promise<DiaryItem[]> {
+// uid can be one person, or several (an agent's whole list) — each item carries whose it is (pid)
+export async function loadDiary(uid: string | string[], from: Date, to: Date): Promise<DiaryItem[]> {
   const fromS = toISODate(from), toS = toISODate(to)
+  const ids = Array.isArray(uid) ? uid : [uid]
+  if (!ids.length) return []
   const [{ data: cal }, { data: apps }] = await Promise.all([
-    supabase.from('calendar_events').select('id, title, description, event_type, start_date, end_date, start_time, location')
-      .eq('profile_id', uid).lte('start_date', toS).or('end_date.gte.' + fromS + ',and(end_date.is.null,start_date.gte.' + fromS + ')'),
-    supabase.from('applications').select(PIPELINE_SELECT).eq('profile_id', uid).is('outcome', null),
+    supabase.from('calendar_events').select('id, profile_id, title, description, event_type, start_date, end_date, start_time, location')
+      .in('profile_id', ids).lte('start_date', toS).or('end_date.gte.' + fromS + ',and(end_date.is.null,start_date.gte.' + fromS + ')'),
+    supabase.from('applications').select(PIPELINE_SELECT + ', profile_id').in('profile_id', ids).is('outcome', null),
   ])
 
   const items: DiaryItem[] = ((cal || []) as CalRow[]).map(e => ({
     id: 'cal-' + e.id,
+    pid: e.profile_id,
     date: e.start_date,
     endDate: e.end_date,
     kind: kindForEvent(e.event_type),
@@ -48,7 +52,8 @@ export async function loadDiary(uid: string, from: Date, to: Date): Promise<Diar
     sub: [e.end_date && e.end_date !== e.start_date ? fmtRange(e.start_date, e.end_date) : fmtDate(e.start_date), fmtTimeOfDay(e.start_time), e.location].filter(Boolean).join(' · '),
   }))
 
-  for (const a of (apps || []) as unknown as PipelineApp[]) {
+  for (const a of (apps || []) as unknown as (PipelineApp & { profile_id: string })[]) {
+    const before = items.length
     const title = jobTitle(a.jobs)
     const stage = stageOf(a)
     const href = '/castings?focus=' + a.id
@@ -56,6 +61,7 @@ export async function loadDiary(uid: string, from: Date, to: Date): Promise<Diar
     if (stage === 'recall' && a.due_at) items.push({ id: 'recall-' + a.id, date: a.due_at.slice(0, 10), kind: 'recall', title: 'Recall — ' + title, sub: fmtDate(a.due_at) + ', ' + fmtTime(a.due_at), href })
     if (stage === 'pencilled' && a.held_from) items.push({ id: 'pencil-' + a.id, date: a.held_from, endDate: a.held_to, kind: 'pencil', title: 'Pencilled — ' + title, sub: 'Held ' + fmtRange(a.held_from, a.held_to), href })
     if (stage === 'booked' && a.jobs?.start_date) items.push({ id: 'booked-' + a.id, date: a.jobs.start_date, endDate: a.jobs.end_date, kind: 'booked', title: 'Starts — ' + title, sub: fmtDate(a.jobs.start_date), href: '/castings/' + a.id + '/contract' })
+    for (let k = before; k < items.length; k++) items[k].pid = a.profile_id
   }
 
   return items

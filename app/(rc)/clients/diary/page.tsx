@@ -21,8 +21,9 @@ export default function AgencyDiaryPage() {
   const { data, loading } = useAsync(async () => {
     const clients = (await loadClientLinks(id)).filter(l => l.status === 'active').map(l => l.client!)
     const from = new Date(), to = new Date(Date.now() + WEEKS * 7 * 864e5)
-    const lists = await Promise.all(clients.map(c => loadDiary(c.id, from, to).then(items => items.map(i => ({ ...i, id: c.id + i.id, client: c, href: '/clients/' + c.id })))))
-    return { clients, items: lists.flat().sort((a, b) => a.date.localeCompare(b.date)) as Row[] }
+    const by = new Map(clients.map(c => [c.id, c]))
+    const items = (await loadDiary(clients.map(c => c.id), from, to)).filter(i => by.has(i.pid!)).map(i => ({ ...i, id: i.pid + i.id, client: by.get(i.pid!)!, href: '/clients/' + i.pid }))
+    return { clients, items: items.sort((a, b) => a.date.localeCompare(b.date)) as Row[] }
   }, [id])
 
   const days = useMemo(() => {

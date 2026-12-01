@@ -11,22 +11,25 @@ import { JOB_SELECT, loadPosters, type Job } from '@/lib/rc/jobs'
 import { toISODate } from '@/lib/rc/format'
 
 // "What's happening": every live role, newest first, updating as new ones are published
-export default function LatestJobs({ limit = 6, title = 'Latest jobs', postHref }: { limit?: number; title?: string; postHref?: string }) {
+export default function LatestJobs({ limit = 6, title = 'Latest jobs', postHref, rolesOnly }: { limit?: number; title?: string; postHref?: string; rolesOnly?: boolean }) {
   const { data, loading, mutate } = useAsync(async () => {
     const today = toISODate(new Date())
+    // Agents only deal in roles, so side hustles can be left out
+    const jobsQ = supabase.from('jobs').select(JOB_SELECT).eq('is_published', true).or('application_deadline.is.null,application_deadline.gte.' + today)
+    const countQ = supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('is_published', true).or('application_deadline.is.null,application_deadline.gte.' + today)
     const [{ data: jobs }, { count }] = await Promise.all([
-      supabase.from('jobs').select(JOB_SELECT).eq('is_published', true).or('application_deadline.is.null,application_deadline.gte.' + today).order('created_at', { ascending: false }).limit(limit),
-      supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('is_published', true).or('application_deadline.is.null,application_deadline.gte.' + today),
+      (rolesOnly ? jobsQ.eq('is_side_hustle', false) : jobsQ).order('created_at', { ascending: false }).limit(limit),
+      rolesOnly ? countQ.eq('is_side_hustle', false) : countQ,
     ])
     const list = (jobs || []) as unknown as Job[]
     return { jobs: list, total: count || list.length, posters: await loadPosters(list.map(j => j.created_by)), fresh: new Set<string>() }
-  }, [limit])
+  }, [limit, rolesOnly])
 
   useEffect(() => {
     const ch = supabase.channel('latest-jobs')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, async payload => {
         const row = payload.new as { id?: string; is_published?: boolean }
-        if (!row?.id || !row.is_published) return
+        if (!row?.id || !row.is_published || (rolesOnly && (row as { is_side_hustle?: boolean }).is_side_hustle)) return
         const { data: job } = await supabase.from('jobs').select(JOB_SELECT).eq('id', row.id).maybeSingle()
         if (!job) return
         const j = job as unknown as Job
@@ -38,7 +41,7 @@ export default function LatestJobs({ limit = 6, title = 'Latest jobs', postHref 
       })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [limit, mutate])
+  }, [limit, mutate, rolesOnly])
 
   return (
     <section>

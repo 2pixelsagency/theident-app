@@ -195,10 +195,10 @@ function AgentHomePhone() {
     const clients = links.filter(l => l.status === 'active').map(l => l.client!)
     const from = new Date(), to = new Date(Date.now() + 7 * 864e5)
     const [soon, { data: agentsOnly }] = await Promise.all([
-      Promise.all(clients.slice(0, 40).map(c => loadDiary(c.id, from, to).then(items => items.map(i => ({ ...i, id: c.id + i.id, client: c }))))),
+      loadDiary(clients.map(c => c.id), from, to).then(items => { const by = new Map(clients.map(c => [c.id, c])); return items.filter(i => by.has(i.pid!)).map(i => ({ ...i, id: i.pid + i.id, client: by.get(i.pid!)! })) }),
       supabase.from('jobs').select(JOB_SELECT).eq('is_published', true).eq('visibility', 'agents').or('application_deadline.is.null,application_deadline.gte.' + toISODate(new Date())).order('created_at', { ascending: false }).limit(5),
     ])
-    return { clients: clients.length, pending: links.length - clients.length, soon: soon.flat().sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6), agentsOnly: (agentsOnly || []) as unknown as Job[] }
+    return { clients: clients.length, pending: links.length - clients.length, soon: soon.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6), agentsOnly: (agentsOnly || []) as unknown as Job[] }
   }, [id])
   const sub = (profile?.company_name ? profile.company_name + ' · ' : '') + (data ? data.clients + ' client' + (data.clients === 1 ? '' : 's') : '')
 
@@ -238,7 +238,7 @@ function AgentHomePhone() {
             <ul className="space-y-3">{data.agentsOnly.map(j => <JobCard key={j.id} job={j} />)}</ul>
           </>
         )}
-        <LatestJobs limit={3} title="Latest roles" />
+        <LatestJobs limit={3} title="Latest roles" rolesOnly />
         <div className="h-6" />
       </div>
     </>
