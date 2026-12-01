@@ -14,19 +14,21 @@ import { useAsync } from '@/lib/rc/useAsync'
 import { JOB_SELECT, jobMatchesQuery, jobSource, loadPosters, skillsOf, type Job, type JobSource } from '@/lib/rc/jobs'
 import { NO_FILTERS, PAY_UNITS, ROLE_TYPES, activeCount, applyFilters, experienceOf, optionsFrom, typeOf, type JobFilters } from '@/lib/rc/jobFilters'
 import { toISODate } from '@/lib/rc/format'
+import { PREFS_COLS, hasPrefs, matchesPrefs, prefsOf, type PrefsProfile } from '@/lib/rc/prefs'
 
 type Tab = 'roles' | 'side'
-type View = 'all' | 'saved' | 'later'
+type View = 'all' | 'mine' | 'saved' | 'later'
 type Sort = 'newest' | 'closing' | 'pay'
 type List = 'saved' | 'later'
 
 export default function FindPage() {
   const router = useRouter()
   const params = useSearchParams()
-  const { id } = useMe()
+  const { id, role } = useMe()
   const tab: Tab = params.get('tab') === 'side' ? 'side' : 'roles'
   const [q, setQ] = useState(() => params.get('q') || '')
-  const [view, setView] = useState<View>('all')
+  // null = not chosen yet: My roles when you've set preferences, otherwise everything
+  const [pickedView, setView] = useState<View | null>(() => (params.get('view') === 'mine' ? 'mine' : null))
   const [sort, setSort] = useState<Sort>('newest')
   const [filters, setFilters] = useState<JobFilters>(NO_FILTERS)
   const [showFilters, setShowFilters] = useState(false)
@@ -34,11 +36,12 @@ export default function FindPage() {
 
   const { data, loading, mutate } = useAsync(async () => {
     const today = toISODate(new Date())
-    const [{ data: jobs }, { data: lists }, { data: types }] = await Promise.all([
+    const [{ data: jobs }, { data: lists }, { data: types }, { data: me }] = await Promise.all([
       supabase.from('jobs').select(JOB_SELECT).eq('is_published', true).eq('is_side_hustle', tab === 'side')
         .or('application_deadline.is.null,application_deadline.gte.' + today).order('created_at', { ascending: false }).limit(300),
       supabase.from('saved_jobs').select('job_id, list').eq('profile_id', id),
       supabase.from('production_types').select('name').order('name'),
+      supabase.from('profiles').select(PREFS_COLS).eq('id', id).maybeSingle(),
     ])
     const list = (jobs || []) as unknown as Job[]
     const posters = await loadPosters(list.map(j => j.created_by))
@@ -46,10 +49,15 @@ export default function FindPage() {
       jobs: list, posters,
       lists: new Map((lists || []).map(s => [s.job_id as string, (s.list as List) || 'saved'])),
       productionTypes: (types || []).map(t => t.name as string),
+      me: me as PrefsProfile | null,
     }
   }, [tab, id])
 
   const jobs = useMemo(() => data?.jobs || [], [data])
+  const prefs = prefsOf(data?.me)
+  const withPrefs = tab === 'roles' && role !== 'caster' && hasPrefs(prefs)
+  const view: View = pickedView === 'mine' && tab !== 'roles' ? 'all' : pickedView ?? (withPrefs ? 'mine' : 'all')
+  const mineCount = useMemo(() => withPrefs ? jobs.filter(j => data?.lists.get(j.id) !== 'later' && matchesPrefs(j, prefsOf(data?.me), data?.me ?? null)).length : 0, [jobs, data, withPrefs])
   const listOf = (jobId: string) => data?.lists.get(jobId)
   const savedCount = jobs.filter(j => listOf(j.id) === 'saved').length
   const laterCount = jobs.filter(j => listOf(j.id) === 'later').length
@@ -58,6 +66,7 @@ export default function FindPage() {
     let list = applyFilters(jobs.filter(j => jobMatchesQuery(j, q) && (!source || jobSource(j, data?.posters.get(j.created_by || '')) === source)), filters)
     list = list.filter(j => {
       const l = data?.lists.get(j.id)
+      if (view === 'mine') return l !== 'later' && matchesPrefs(j, prefsOf(data?.me), data?.me ?? null)
       return view === 'all' ? l !== 'later' : l === view
     })
     if (sort === 'closing') list = [...list].sort((a, b) => (a.application_deadline || '9999').localeCompare(b.application_deadline || '9999'))
@@ -106,7 +115,7 @@ export default function FindPage() {
     return { right, left }
   }
 
-  const setTab = (t: Tab) => { setFilters(NO_FILTERS); setSource(null); setView('all'); router.replace(t === 'side' ? '/find?tab=side' : '/find', { scroll: false }) }
+  const setTab = (t: Tab) => { setFilters(NO_FILTERS); setSource(null); setView(null); router.replace(t === 'side' ? '/find?tab=side' : '/find', { scroll: false }) }
   const quick: { label: string; on: boolean; toggle: () => void }[] = [
     { label: 'From casting', on: source === 'casting', toggle: () => setSource(s => (s === 'casting' ? null : 'casting')) },
     { label: 'Community', on: source === 'community', toggle: () => setSource(s => (s === 'community' ? null : 'community')) },
@@ -123,10 +132,23 @@ export default function FindPage() {
         <FindTabs value={tab} onChange={v => v === 'people' ? router.replace('/talent', { scroll: false }) : setTab(v)} />
         <div className="mt-3" data-tour="find-search"><SearchField value={q} onChange={setQ} placeholder={tab === 'side' ? 'Teaching, promo, modelling, events…' : 'Search roles, skills, locations…'} /></div>
 
+        {tab === 'roles' && role !== 'caster' && (
+          <div className="mt-3 flex items-center gap-2">
+            <div role="tablist" aria-label="Which roles" className="flex flex-1 gap-1 rounded-full border border-line bg-surface p-1">
+              {([['mine', 'My roles' + (withPrefs ? ' (' + mineCount + ')' : '')], ['all', 'All roles (' + jobs.filter(j => data?.lists.get(j.id) !== 'later').length + ')']] as const).map(([v, label]) => (
+                <button key={v} type="button" role="tab" aria-selected={view === v}
+                  onClick={() => v === 'mine' && !withPrefs ? router.push('/preferences?next=' + encodeURIComponent('/find?view=mine')) : setView(v)}
+                  className={'h-9 flex-1 rounded-full text-[13px] font-semibold transition-colors duration-300 ' + (view === v ? 'bg-ink text-bg' : 'text-muted-strong')}>{label}</button>
+              ))}
+            </div>
+            <Link href="/preferences" aria-label="Edit role preferences" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface"><Icon name="sliders" className="size-[18px]" /></Link>
+          </div>
+        )}
+
         <div data-tour="find-filters" className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
           <Chip selected={active > 0} onClick={() => setShowFilters(true)}><Icon name="sliders" className="size-4" /> Filters{active > 0 ? ' · ' + active : ''}</Chip>
-          <Chip selected={view === 'saved'} onClick={() => setView(v => (v === 'saved' ? 'all' : 'saved'))}><Icon name="bookmark" className="size-3.5" /> Saved{savedCount ? ' ' + savedCount : ''}</Chip>
-          <Chip selected={view === 'later'} onClick={() => setView(v => (v === 'later' ? 'all' : 'later'))}><Icon name="clock" className="size-3.5" /> Later{laterCount ? ' ' + laterCount : ''}</Chip>
+          <Chip selected={view === 'saved'} onClick={() => setView(view === 'saved' ? null : 'saved')}><Icon name="bookmark" className="size-3.5" /> Saved{savedCount ? ' ' + savedCount : ''}</Chip>
+          <Chip selected={view === 'later'} onClick={() => setView(view === 'later' ? null : 'later')}><Icon name="clock" className="size-3.5" /> Later{laterCount ? ' ' + laterCount : ''}</Chip>
           {quick.map(c => <Chip key={c.label} selected={c.on} onClick={c.toggle}>{c.label}</Chip>)}
         </div>
 
@@ -156,8 +178,8 @@ export default function FindPage() {
         {loading ? <PageLoading /> : shown.length === 0 ? (
           <Empty icon={view === 'later' ? 'clock' : view === 'saved' ? 'bookmark' : 'search'}
             title={view === 'later' ? 'Nothing saved for later' : view === 'saved' ? 'No saved jobs yet' : 'No matches'}
-            sub={view === 'later' ? 'Swipe a job left to park it here and come back to it.' : view === 'saved' ? 'Swipe a job right to add it to your shortlist.' : q || active ? 'Try a different search or clear your filters.' : 'New listings appear here as soon as they’re approved.'}
-            action={active ? <Button size="sm" variant="outline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button> : undefined} />
+            sub={view === 'later' ? 'Swipe a job left to park it here and come back to it.' : view === 'saved' ? 'Swipe a job right to add it to your shortlist.' : q || active ? 'Try a different search or clear your filters.' : view === 'mine' ? 'Nothing matches your preferences right now. Widen them, or see all roles.' : 'New listings appear here as soon as they’re approved.'}
+            action={active ? <Button size="sm" variant="outline" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button> : view === 'mine' ? <Button size="sm" variant="outline" onClick={() => setView('all')}>See all roles</Button> : undefined} />
         ) : (
           <ul className="space-y-3">
             {shown.map((j, k) => {
@@ -173,7 +195,12 @@ export default function FindPage() {
         )}
       </div>
 
-      <Sheet open={showFilters} onClose={() => setShowFilters(false)} title="More filters">
+      <Sheet open={showFilters} onClose={() => setShowFilters(false)} title="Filters" footer={
+        <div className="flex gap-3">
+          <Button variant="outline" className="flex-1" onClick={() => setFilters(NO_FILTERS)}>Clear all</Button>
+          <Button className="flex-[2]" onClick={() => setShowFilters(false)}>Show {shown.length} {noun}</Button>
+        </div>
+      }>
         <div className="space-y-6">
           <Field label="Location" icon="pin" value={filters.location} onChange={e => setF('location', e.target.value)} placeholder="e.g. London, Leeds, UK tour" />
 
@@ -220,10 +247,6 @@ export default function FindPage() {
           <ChipGroup title="Gender" values={options.gender} selected={filters.gender} onToggle={v => toggleIn('gender', v)} />
           <ChipGroup title="Skills" values={options.skills} selected={filters.skills} onToggle={v => toggleIn('skills', v)} />
 
-          <div className="sticky -bottom-6 -mx-4 flex gap-3 border-t border-line bg-bg px-4 pb-6 pt-3">
-            <Button variant="outline" className="flex-1" onClick={() => setFilters(NO_FILTERS)}>Clear all</Button>
-            <Button className="flex-[2]" onClick={() => setShowFilters(false)}>Show {shown.length} {noun}</Button>
-          </div>
         </div>
       </Sheet>
     </>

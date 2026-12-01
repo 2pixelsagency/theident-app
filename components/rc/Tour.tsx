@@ -28,7 +28,7 @@ const STEPS: Record<Role, Step[]> = {
     { route: '/chats', targets: ['tab-chats'], title: 'Chats', body: 'Messages from casting directors and your cast chats.' },
     { route: '/chats', targets: ['chats-new'], title: 'Start a cast chat', body: 'Make a group for your show — polls, events with RSVPs and photos for the whole company.' },
     { route: '/chats', targets: ['chats-join'], title: 'Join with a code', body: 'Been sent a cast chat code? Tap here to join.' },
-    { route: '/home', targets: ['tab-menu'], title: 'Everything else', body: 'Tap + for Money (pay, invoices, tax), Diary, Goals, Classes, Theatre digs and Settings.' },
+    { route: '/home', targets: ['tab-menu'], title: 'Everything else', body: 'Tap + for your role preferences, Diary, Earnings (pay, invoices, tax), Goals and Settings.' },
   ],
   caster: [
     { route: '/home', title: 'Welcome to The Ident 👋', body: 'A 30-second look around — we’ll show you exactly where everything lives.' },
@@ -69,8 +69,9 @@ export default function Tour({ role, autoStart }: { role: Role; autoStart: boole
   useEffect(() => {
     const show = () => { started.current = true; setFound(null); setI(0); setOpen(true) }
     window.addEventListener('ident:tour', show)
+    // The first-run setup screens go first; they start the tour themselves when they finish
     let seen = true
-    try { seen = !!localStorage.getItem(TOUR_KEY) } catch { /* storage blocked: don't nag */ }
+    try { seen = !!localStorage.getItem(TOUR_KEY) || !localStorage.getItem('ident.setup-v1') } catch { /* storage blocked: don't nag */ }
     if (autoStart && !seen && !started.current) show()
     return () => window.removeEventListener('ident:tour', show)
   }, [autoStart])

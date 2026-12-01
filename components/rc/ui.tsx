@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Icon from './Icon'
 
 export function cx(...parts: (string | false | null | undefined)[]) {
@@ -200,12 +200,34 @@ export function Tag({ children, tone = 'neutral' }: { children: React.ReactNode;
   return <span className={cx('inline-flex items-center rounded-[10px] px-3 py-1 text-xs font-medium', tone === 'purple' ? 'bg-purple-tint text-purple-ink' : 'bg-sand-2 text-muted-strong')}>{children}</span>
 }
 
-export function Segmented<T extends string>({ value, options, onChange, className }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
+// Where each switcher's pill last sat, so a switch that changes screen (Find → People) still slides across
+const segmentedLast = new Map<string, number>()
+
+export function Segmented<T extends string>({ value, options, onChange, className, id }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string; id?: string }) {
+  const idx = Math.max(0, options.findIndex(o => o.value === value))
+  const pill = useRef<HTMLSpanElement>(null)
+  // Coming from another screen: start where the pill was there, then glide to here
+  useLayoutEffect(() => {
+    const el = pill.current
+    if (!el || !id) return
+    const prev = segmentedLast.get(id)
+    segmentedLast.set(id, idx)
+    if (prev == null || prev === idx) return
+    el.style.transition = 'none'
+    el.style.transform = `translateX(${prev * 100}%)`
+    void el.offsetWidth
+    el.style.transition = ''
+    el.style.transform = `translateX(${idx * 100}%)`
+  }, [id, idx])
   return (
-    <div role="tablist" className={cx('flex rounded-full bg-sand-2 p-1', className)}>
+    <div role="tablist" className={cx('relative flex rounded-full bg-sand-2 p-1', className)}>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-1">
+        <span ref={pill} className="absolute inset-y-0 left-0 block rounded-full bg-forest shadow-card will-change-transform transition-transform duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          style={{ width: `${100 / options.length}%`, transform: `translateX(${idx * 100}%)` }} />
+      </span>
       {options.map(o => (
         <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-          className={cx('h-9 flex-1 rounded-full text-[13px] font-semibold transition-colors duration-300', value === o.value ? 'bg-forest text-bg shadow-card' : 'text-muted-strong hover:text-ink')}>
+          className={cx('relative h-9 flex-1 rounded-full text-[13px] font-semibold transition-colors duration-300', value === o.value ? 'text-bg' : 'text-muted-strong hover:text-ink')}>
           {o.label}
         </button>
       ))}
@@ -431,7 +453,7 @@ export function Toaster() {
 
 /* ---------- Bottom sheet ---------- */
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -442,13 +464,17 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-[150]" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-dark/40" />
-      <div className="absolute inset-x-0 bottom-0 mx-auto max-h-[90dvh] max-w-[480px] overflow-y-auto rounded-t-[32px] lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 lg:rounded-[32px] lg:pb-6 bg-bg px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex size-10 items-center justify-center rounded-[14px] border border-line-strong bg-bg transition-colors hover:border-forest hover:bg-forest hover:text-lime"><Icon name="x" /></button>
+      {/* Header and (optional) footer stay put; only the middle scrolls, so nothing hangs off the edge */}
+      <div className={cx('absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] max-w-[480px] flex-col overflow-hidden rounded-t-[32px] bg-bg lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 lg:rounded-[32px]', 'max-lg:animate-[rc-sheet-up_.32s_cubic-bezier(.22,1,.36,1)]')}>
+        <div className="shrink-0 px-4 pt-3">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
+            <button type="button" onClick={onClose} aria-label="Close" className="inline-flex size-10 items-center justify-center rounded-[14px] border border-line-strong bg-bg transition-colors hover:border-forest hover:bg-forest hover:text-lime"><Icon name="x" /></button>
+          </div>
         </div>
-        {children}
+        <div className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-4', footer ? 'pb-4' : 'pb-[max(20px,env(safe-area-inset-bottom))] lg:pb-6')}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-line bg-bg px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
     </div>
   )

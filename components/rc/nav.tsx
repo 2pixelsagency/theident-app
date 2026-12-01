@@ -42,6 +42,8 @@ export function BottomNav() {
   const { role, unreadMessages } = useMe()
   const [compact, setCompact] = useState(false)
   const [plus, setPlus] = useState(false)
+  // The highlight moves the instant a tab is tapped (not when the next screen has loaded); it follows the route again after
+  const [tap, setTap] = useState<{ from: string; i: number } | null>(null)
 
   useEffect(() => {
     let last = window.scrollY
@@ -63,7 +65,8 @@ export function BottomNav() {
 
   const tabs = NAV[role].filter(n => n.href !== '/menu')
   const slots = tabs.length + 1
-  const activeIdx = tabs.findIndex(t => pathname === t.href || pathname.startsWith(t.href + '/'))
+  const routeIdx = tabs.findIndex(t => pathname === t.href || pathname.startsWith(t.href + '/'))
+  const activeIdx = tap && tap.from === pathname ? tap.i : routeIdx
   const size = compact ? 40 : 48
   const extras = [{ href: '/me', label: 'Profile', icon: 'user' }, ...MORE[role], { href: '/settings', label: 'Settings', icon: 'settings' }]
 
@@ -96,13 +99,19 @@ export function BottomNav() {
         <ul className={cx('pointer-events-auto relative flex w-full items-center rounded-full border border-white/40 bg-surface/25 px-2 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.35)] backdrop-blur-2xl backdrop-saturate-[1.8] transition-all duration-300 ease-out',
           compact ? 'h-[54px] max-w-[290px]' : 'h-[64px] max-w-[360px]')}>
           {/* Sliding highlight behind the active tab */}
-          <span aria-hidden="true" className={cx('pointer-events-none absolute top-1/2 rounded-full bg-surface shadow-[0_4px_14px_-4px_rgb(0_0_0/0.25)] transition-all duration-500 ease-[cubic-bezier(.3,1.35,.5,1)]', activeIdx < 0 || plus ? 'scale-50 opacity-0' : 'scale-100 opacity-100')}
-            style={{ width: size, height: size, marginTop: -size / 2, left: `calc(8px + (100% - 16px) * ${(Math.max(activeIdx, 0) + 0.5) / slots} - ${size / 2}px)` }} />
+          {/* Glides on the GPU (transform only) with a soft ease, so it reads as one pill being pulled across */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-2 right-2">
+            <span className={cx('absolute top-1/2 left-0 block will-change-transform transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]')}
+              style={{ width: `calc(100% / ${slots})`, transform: `translateX(${Math.max(activeIdx, 0) * 100}%)` }}>
+              <span className={cx('mx-auto block rounded-full bg-surface shadow-[0_4px_14px_-4px_rgb(0_0_0/0.25)] transition-[opacity,transform,width,height] duration-300', activeIdx < 0 || plus ? 'scale-50 opacity-0' : 'scale-100 opacity-100')}
+                style={{ width: size, height: size, marginTop: -size / 2 }} />
+            </span>
+          </span>
           {tabs.map((item, k) => {
             const active = k === activeIdx && !plus
             return (
               <li key={item.href} className="relative flex flex-1 justify-center">
-                <Link href={item.href} aria-label={item.label} aria-current={active ? 'page' : undefined} data-tour={'tab-' + item.href.slice(1)} onClick={() => setPlus(false)}
+                <Link href={item.href} aria-label={item.label} aria-current={active ? 'page' : undefined} data-tour={'tab-' + item.href.slice(1)} onClick={() => { setPlus(false); if (k !== routeIdx) setTap({ from: pathname, i: k }) }}
                   className={cx('relative flex items-center justify-center rounded-full transition-[color,transform] duration-300 active:scale-90', active ? 'text-ink' : 'text-ink/65 hover:text-ink', compact ? 'size-10' : 'size-12')}>
                   <Icon name={item.icon} className={cx('transition-transform duration-300', compact ? 'size-[22px]' : 'size-6', active && 'scale-110')} strokeWidth={active ? 2 : 1.6} />
                   {item.href === '/chats' && unreadMessages > 0 && <span className="absolute bottom-2 right-2 size-2 rounded-full bg-red ring-2 ring-surface" />}
@@ -125,13 +134,14 @@ export function BottomNav() {
 // Everything that lives in the Menu on mobile, shown permanently on desktop
 const MORE: Record<Role, { href: string; label: string; icon: string }[]> = {
   performer: [
+    { href: '/preferences', label: 'Role preferences', icon: 'sliders' },
     { href: '/diary', label: 'Diary', icon: 'calendar' },
     { href: '/blocks', label: 'Goals', icon: 'target' },
     { href: '/postings', label: 'Your postings', icon: 'megaphone' },
     { href: '/whats-on', label: 'What’s on', icon: 'ticket' },
     { href: '/classes', label: 'Classes', icon: 'sparkle' },
     { href: '/digs', label: 'Theatre digs', icon: 'house' },
-    { href: '/money', label: 'Money', icon: 'pound' },
+    { href: '/money', label: 'Earnings', icon: 'pound' },
   ],
   caster: [
     { href: '/diary', label: 'Diary', icon: 'calendar' },
