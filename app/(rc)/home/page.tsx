@@ -9,6 +9,7 @@ import TodoList from '@/components/rc/TodoList'
 import LatestJobs from '@/components/rc/LatestJobs'
 import HiringCard from '@/components/rc/HiringCard'
 import HomeSidebar from '@/components/rc/HomeSidebar'
+import AgentDashboard from '@/components/rc/AgentDashboard'
 import Typewriter from '@/components/rc/Typewriter'
 import { useIsDesktop } from '@/lib/rc/useIsDesktop'
 import { useRouter } from 'next/navigation'
@@ -183,6 +184,11 @@ function LiveCard({ app, shows, now }: { app: PipelineApp; shows: { title: strin
 /* ---------------- Agent ---------------- */
 
 function AgentHome() {
+  const desktop = useIsDesktop()
+  return desktop ? <AgentDashboard /> : <AgentHomePhone />
+}
+
+function AgentHomePhone() {
   const { id, profile } = useMe()
   const { data } = useAsync(async () => {
     const links = await loadClientLinks(id)
