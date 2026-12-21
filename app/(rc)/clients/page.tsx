@@ -79,23 +79,24 @@ export default function ClientsPage() {
         )}
       </div>
 
-      <AddClient open={adding} onClose={() => setAdding(false)} agent={{ id: me.id, agency: me.profile?.company_name || me.name }}
+      <AddClient demo={!!me.profile?.is_demo} open={adding} onClose={() => setAdding(false)} agent={{ id: me.id, agency: me.profile?.company_name || me.name }}
         existing={new Set(rows.map(r => r.client_id))}
         onAdded={c => mutate(d => d && { ...d, links: [{ client_id: c.id, status: 'pending', invited_by: 'agent', created_at: new Date().toISOString(), client: c }, ...d.links] })} />
     </>
   )
 }
 
-function AddClient({ open, onClose, agent, existing, onAdded }: { open: boolean; onClose: () => void; agent: { id: string; agency: string }; existing: Set<string>; onAdded: (c: Client) => void }) {
+function AddClient({ open, onClose, agent, existing, onAdded, demo }: { open: boolean; onClose: () => void; agent: { id: string; agency: string }; existing: Set<string>; onAdded: (c: Client) => void; demo?: boolean }) {
   const [q, setQ] = useState('')
   const term = q.trim()
   const { data: results } = useAsync(async () => {
     if (term.length < 2) return [] as Client[]
     const like = '%' + term.replace(/[%_,()]/g, '') + '%'
-    const { data } = await supabase.from('profiles').select(CLIENT_COLS).eq('account_role', 'performer').not('slug', 'is', null)
-      .or(`first_name.ilike.${like},last_name.ilike.${like}`).limit(8)
+    let q = supabase.from('profiles').select(CLIENT_COLS).eq('account_role', 'performer').not('slug', 'is', null)
+    if (!demo) q = q.eq('is_demo', false) // test profiles only show to test accounts
+    const { data } = await q.or(`first_name.ilike.${like},last_name.ilike.${like}`).limit(8)
     return (data || []) as Client[]
-  }, [term])
+  }, [term, demo])
 
   const add = async (c: Client) => {
     const r = await requestClient(agent, c)

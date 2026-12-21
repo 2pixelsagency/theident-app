@@ -36,11 +36,13 @@ export default function TalentPage() {
   const [showFilters, setShowFilters] = useState(false)
 
   const { data: people, loading } = useAsync(async () => {
-    const { data } = await supabase.from('profiles').select(TALENT_SELECT + ', company_name').eq('account_role', who === 'casting' ? 'caster' : 'performer').neq('id', id)
-      .order('last_active', { ascending: false, nullsFirst: false }).limit(300)
+    // Test (demo) profiles only show to test accounts — real members never see them
+    let q = supabase.from('profiles').select(TALENT_SELECT + ', company_name').eq('account_role', who === 'casting' ? 'caster' : 'performer').neq('id', id)
+    if (!profile?.is_demo) q = q.eq('is_demo', false)
+    const { data } = await q.order('last_active', { ascending: false, nullsFirst: false }).limit(300)
     // Performers can hide themselves from search; casting teams are always findable
     return ((data || []) as unknown as (Talent & { company_name?: string | null })[]).filter(t => (who === 'casting' || t.show_talent !== false) && (t.first_name || t.last_name || t.company_name))
-  }, [id, who])
+  }, [id, who, profile?.is_demo])
   const message = async (t: Talent) => {
     setBusy(t.id)
     const res = await messageOrConnect(id, t.id)

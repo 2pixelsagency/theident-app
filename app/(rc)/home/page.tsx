@@ -258,7 +258,7 @@ function CasterHome() {
     const postings = (jobs || []) as Posting[]
     let applicants: Applicant[] = []
     if (postings.length) {
-      const { data: apps } = await supabase.from('applications').select('id, job_id, profile_id, created_at, status, profiles(first_name, last_name, picture_url, location, what_i_do)').in('job_id', postings.map(p => p.id)).order('created_at', { ascending: false })
+      const { data: apps } = await supabase.from('applications').select('id, job_id, profile_id, created_at, status, profiles!applications_profile_id_fkey(first_name, last_name, picture_url, location, what_i_do)').in('job_id', postings.map(p => p.id)).order('created_at', { ascending: false })
       applicants = (apps || []) as unknown as Applicant[]
     }
     return { postings, applicants }

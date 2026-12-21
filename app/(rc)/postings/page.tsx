@@ -40,7 +40,7 @@ export default function PostingsPage() {
     const rows = (jobs || []) as unknown as Row[]
     let subs: Sub[] = []
     if (rows.length) {
-      const { data: a } = await supabase.from('applications').select('id, job_id, shortlisted, profiles(first_name, last_name, picture_url)').in('job_id', rows.map(r => r.id)).is('outcome', null)
+      const { data: a } = await supabase.from('applications').select('id, job_id, shortlisted, profiles!applications_profile_id_fkey(first_name, last_name, picture_url)').in('job_id', rows.map(r => r.id)).is('outcome', null)
       subs = (a || []) as unknown as Sub[]
     }
     return { rows, subs }
