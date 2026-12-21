@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Icon from './Icon'
 import AgentDock from './AgentDock'
 import { VerifiedTick } from './JobCard'
-import { Avatar, cx, toast } from './ui'
+import { Avatar, TabChips, toast } from './ui'
 import { GENDER_NAMES, HeroMedia, SkillGroups } from './ProfileView'
 import { fullName } from '@/lib/rc/format'
 import { craftTag, graduateLabel, playingAge } from '@/lib/rc/talent'
@@ -272,14 +272,7 @@ function Credits({ credits }: { credits: Credit[] }) {
     <section className={card + ' p-6'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={h2}>Credits</h2>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Credit types">
-          {names.map(n => (
-            <button key={n} type="button" role="tab" aria-selected={tab === n} onClick={() => { setTab(n); setAll(false) }}
-              className={cx('rounded-full px-3 py-1.5 text-[13px] font-medium transition', tab === n ? 'bg-ink text-bg' : 'bg-sand text-ink hover:bg-sand-2')}>
-              {n} <span className="opacity-60">{groups[n].length}</span>
-            </button>
-          ))}
-        </div>
+        <TabChips className="mx-0 px-0" value={tab} onChange={n => { setTab(n); setAll(false) }} options={names.map(n => ({ value: n, label: n, count: groups[n].length }))} />
       </div>
       <ul className="mt-3 divide-y divide-line-soft">
         {shown.map(c => (

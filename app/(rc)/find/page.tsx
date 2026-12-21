@@ -7,7 +7,7 @@ import Icon from '@/components/rc/Icon'
 import FindTabs from '@/components/rc/FindTabs'
 import JobCard from '@/components/rc/JobCard'
 import SwipeRow from '@/components/rc/SwipeRow'
-import { Button, Chip, Empty, Field, PageHeader, PageLoading, SearchField, Sheet, Toggle, toast } from '@/components/rc/ui'
+import { Button, Chip, Empty, Field, PageHeader, PageLoading, SearchField, Segmented, Sheet, Toggle, toast } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
@@ -134,13 +134,9 @@ export default function FindPage() {
 
         {tab === 'roles' && role === 'performer' && (
           <div className="mt-3 flex items-center gap-2">
-            <div role="tablist" aria-label="Which roles" className="flex flex-1 gap-1 rounded-full border border-line bg-surface p-1">
-              {([['mine', 'My roles' + (withPrefs ? ' (' + mineCount + ')' : '')], ['all', 'All roles (' + jobs.filter(j => data?.lists.get(j.id) !== 'later').length + ')']] as const).map(([v, label]) => (
-                <button key={v} type="button" role="tab" aria-selected={view === v}
-                  onClick={() => v === 'mine' && !withPrefs ? router.push('/preferences?next=' + encodeURIComponent('/find?view=mine')) : setView(v)}
-                  className={'h-9 flex-1 rounded-full text-[13px] font-semibold transition-colors duration-300 ' + (view === v ? 'bg-ink text-bg' : 'text-muted-strong')}>{label}</button>
-              ))}
-            </div>
+            <Segmented className="flex-1" value={view === 'mine' ? 'mine' : 'all'}
+              onChange={v => v === 'mine' && !withPrefs ? router.push('/preferences?next=' + encodeURIComponent('/find?view=mine')) : setView(v)}
+              options={[{ value: 'mine', label: 'My roles' + (withPrefs ? ' (' + mineCount + ')' : '') }, { value: 'all', label: 'All roles (' + jobs.filter(j => data?.lists.get(j.id) !== 'later').length + ')' }]} />
             <Link href="/preferences" aria-label="Edit role preferences" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface"><Icon name="sliders" className="size-[18px]" /></Link>
           </div>
         )}

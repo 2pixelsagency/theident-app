@@ -6,7 +6,7 @@ import AgentDock from './AgentDock'
 import Link from 'next/link'
 import Icon from './Icon'
 import { VerifiedTick } from './JobCard'
-import { Avatar, Button, Card, cx, toast } from './ui'
+import { Avatar, Button, Card, TabChips, cx, toast } from './ui'
 import { fullName } from '@/lib/rc/format'
 import { ReportSheet, blockUser, type ReportTarget } from './Safety'
 import CastingProfile from './CastingProfile'
@@ -150,14 +150,7 @@ function CreditTabs({ groups }: { groups: Record<string, Credit[]> }) {
   return (
     <>
       {names.length > 1 && (
-        <div role="tablist" aria-label="Credit types" className="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
-          {[...names, 'All'].map(n => (
-            <button key={n} type="button" role="tab" aria-selected={tab === n} onClick={() => setTab(n)}
-              className={cx('h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors', tab === n ? 'bg-forest text-bg' : 'bg-chip text-muted-strong hover:text-ink')}>
-              {n} <span className={tab === n ? 'text-bg/60' : 'text-faint'}>{n === 'All' ? names.reduce((a, k) => a + groups[k].length, 0) : groups[n].length}</span>
-            </button>
-          ))}
-        </div>
+        <TabChips className="mb-3" value={tab} onChange={setTab} options={[...names, 'All'].map(n => ({ value: n, label: n, count: n === 'All' ? names.reduce((a, k) => a + groups[k].length, 0) : groups[n].length }))} />
       )}
       <Card className="overflow-hidden">
         {list.map((c, i) => (
