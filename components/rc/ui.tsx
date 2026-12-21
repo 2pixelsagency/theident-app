@@ -187,7 +187,7 @@ export function Pill({ tone = 'neutral', children, className }: { tone?: Tone; c
 }
 
 export function Chip({ selected, onClick, children, tone = 'dark', className }: { selected?: boolean; onClick?: () => void; children: React.ReactNode; tone?: 'dark' | 'green' | 'purple'; className?: string }) {
-  const on = tone === 'dark' ? 'border-dark bg-dark text-white' : tone === 'green' ? 'border-transparent bg-green-tint text-green-ink' : 'border-transparent bg-purple-tint text-purple-ink'
+  const on = tone === 'dark' ? 'border-forest bg-forest text-bg' : tone === 'green' ? 'border-transparent bg-green-tint text-green-ink' : 'border-transparent bg-purple-tint text-purple-ink'
   return (
     <button type="button" onClick={onClick} aria-pressed={selected}
       className={cx('inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium transition', selected ? on : 'border-line-strong bg-sand text-ink hover:border-forest', className)}>
@@ -235,14 +235,35 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
   )
 }
 
-export function TabChips<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void }) {
+// Scrolling chip tabs (stages, filters). A pill slides to the chosen chip — the same motion as Segmented.
+export function TabChips<T extends string>({ value, options, onChange, className }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void; className?: string }) {
+  const row = useRef<HTMLDivElement>(null)
+  const pill = useRef<HTMLSpanElement>(null)
+  const first = useRef(true)
+  // Move the pill to the chosen chip (and keep it in view); no transition on first paint
+  useLayoutEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>('[data-tab="' + CSS.escape(value) + '"]')
+    const p = pill.current
+    if (!el || !p) return
+    if (first.current) p.style.transition = 'none'
+    p.style.width = el.offsetWidth + 'px'
+    p.style.transform = 'translateX(' + el.offsetLeft + 'px)'
+    p.style.opacity = '1'
+    if (first.current) { void p.offsetWidth; p.style.transition = ''; first.current = false }
+    else el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+  }, [value, options.length])
   return (
-    <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-      {options.map(o => (
-        <Chip key={o.value} selected={value === o.value} onClick={() => onChange(o.value)}>
-          {o.label}{o.count != null && o.count > 0 && <span className={cx('ml-1 text-xs', value === o.value ? 'text-white/70' : 'text-faint')}>{o.count}</span>}
-        </Chip>
-      ))}
+    <div ref={row} role="tablist" className={cx('scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1', className)}>
+      <span ref={pill} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-8 rounded-full bg-forest opacity-0 shadow-card transition-[transform,width] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]" />
+      {options.map(o => {
+        const on = value === o.value
+        return (
+          <button key={o.value} type="button" role="tab" aria-selected={on} data-tab={o.value} onClick={() => onChange(o.value)}
+            className={cx('relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-300', on ? 'border-transparent text-bg' : 'border-line-strong bg-sand text-ink hover:border-forest')}>
+            {o.label}{o.count != null && o.count > 0 && <span className={cx('text-xs', on ? 'text-bg/70' : 'text-faint')}>{o.count}</span>}
+          </button>
+        )
+      })}
     </div>
   )
 }

@@ -49,10 +49,12 @@ export default function CreateProfile() {
 
   const isCaster = d.role === 'caster' || d.role === 'agent'
   const isAgent = d.role === 'agent'
-  const fullName = [d.firstName, d.lastName].filter(Boolean).join(' ')
+  // The box keeps exactly what was typed (spaces included); first/last are worked out from it
+  const [nameText, setNameText] = useState(() => [d.firstName, d.lastName].filter(Boolean).join(' '))
   const setName = (v: string) => {
-    const [first, ...rest] = v.split(' ')
-    update({ firstName: first ?? '', lastName: rest.join(' ') })
+    setNameText(v)
+    const [first = '', ...rest] = v.trim().split(/\s+/)
+    update({ firstName: first, lastName: rest.join(' ') })
   }
 
   const toggleIn = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v])
@@ -145,7 +147,7 @@ export default function CreateProfile() {
         </button>
         <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="hidden" />
         <PhotoCropper file={cropping} onCancel={() => setCropping(null)} onDone={usePhoto} />
-        <Field label="Your name" value={fullName} onChange={e => setName(e.target.value)} placeholder="First and last name" autoComplete="name" className="flex-1" autoFocus />
+        <Field label="Your name" value={nameText} onChange={e => setName(e.target.value)} placeholder="First and last name" autoComplete="name" className="flex-1" autoFocus />
       </div>
     </>
   )

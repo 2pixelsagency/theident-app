@@ -43,7 +43,7 @@ export default function CastingReviewPage() {
   const { data, loading, mutate } = useAsync(async () => {
     const [{ data: job }, { data: apps }] = await Promise.all([
       supabase.from('jobs').select('id, project_in, project_role, job_title, is_side_hustle, production_company, application_deadline, created_by, visibility').eq('id', jobId).maybeSingle(),
-      supabase.from('applications').select(CASTER_APP_SELECT + ', profiles(first_name, last_name, picture_url, location, what_i_do, is_graduate, graduate_year, agency_name, agent_name)').eq('job_id', jobId).order('created_at', { ascending: false }),
+      supabase.from('applications').select(CASTER_APP_SELECT + ', profiles!applications_profile_id_fkey(first_name, last_name, picture_url, location, what_i_do, is_graduate, graduate_year, agency_name, agent_name)').eq('job_id', jobId).order('created_at', { ascending: false }),
     ])
     const list = (apps || []) as unknown as Row[]
     const ids = list.map(a => a.id)

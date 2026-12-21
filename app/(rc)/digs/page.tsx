@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Icon from '@/components/rc/Icon'
-import { BackHeader, Button, Card, Chip, Empty, Field, PageLoading, SearchField, Sheet, TextArea, cx, toast } from '@/components/rc/ui'
+import { BackHeader, Button, Card, Chip, Empty, Field, PageLoading, SearchField, Segmented, Sheet, TextArea, cx, toast } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
@@ -91,13 +91,7 @@ export default function DigsPage() {
     <>
       <BackHeader title="Theatre digs" />
       <div className="px-4 pb-10">
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-chip p-1">
-          {(['find', 'mine'] as const).map(t => (
-            <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={cx('h-9 rounded-full text-sm font-semibold', tab === t ? 'bg-surface shadow-card' : 'text-muted')}>
-              {t === 'find' ? 'Find a place' : 'My listings' + (mine.length ? ' · ' + mine.length : '')}
-            </button>
-          ))}
-        </div>
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'find', label: 'Find a place' }, { value: 'mine', label: 'My listings' + (mine.length ? ' · ' + mine.length : '') }]} />
 
         {loading || !data ? <PageLoading /> : tab === 'find' ? (<>
           {data.where && <p className="mt-4 flex items-center gap-2 rounded-xl bg-mint px-4 py-3 text-sm font-medium"><Icon name="pin" className="size-4" /> Looking near {data.where}{data.from ? ' · from ' + new Date(data.from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</p>}
