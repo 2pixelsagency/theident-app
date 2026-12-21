@@ -121,21 +121,21 @@ export default function CastingDashboard() {
           ) : (
             <table className="w-full text-left text-[14px]">
               <thead className="border-y border-line-soft bg-sand/40 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
-                <tr><th className="px-6 py-2.5">Role</th><th className="px-3">Applicants</th>{STAGES.map(s => <th key={s.key} className="px-3 text-center">{s.label}</th>)}<th className="px-3">Closes</th><th className="w-10" /></tr>
+                <tr><th className="px-6 py-2.5">Role</th><th className="px-2 text-center">All</th>{STAGES.map(s => <th key={s.key} className="whitespace-nowrap px-2 text-center">{s.label}</th>)}<th className="px-2">Closes</th><th className="w-10" /></tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
                 {shown.map(({ p, apps, counts }) => (
                   <tr key={p.id} className="hover:bg-sand/40">
-                    <td className="max-w-[320px] px-6 py-3.5">
+                    <td className="max-w-[260px] px-6 py-3.5">
                       <Link href={'/postings/' + p.id} className="block">
                         <span className="block truncate font-semibold">{jobTitle(p)}</span>
                         <span className="flex items-center gap-1.5 text-[12px] text-muted">{p.is_side_hustle ? 'Side hustle' : 'Casting role'}{p.visibility === 'agents' && <><span>·</span><Icon name="lock" className="size-3" />Agents only</>}</span>
                       </Link>
                     </td>
-                    <td className="px-3 font-semibold">{apps.length}</td>
-                    {STAGES.map(s => <td key={s.key} className={cx('px-3 text-center', counts[s.key] ? 'font-semibold' : 'text-faint')}>{counts[s.key] || '–'}</td>)}
-                    <td className="whitespace-nowrap px-3 text-[13px] text-muted">{p.application_deadline ? fmtDate(p.application_deadline, { day: 'numeric', month: 'short' }) : 'Open'}</td>
-                    <td className="pr-4"><Link href={'/postings/' + p.id} aria-label={'Review ' + jobTitle(p)} className="flex size-8 items-center justify-center rounded-full text-faint hover:bg-chip hover:text-ink"><Icon name="chevron-right" className="size-4" /></Link></td>
+                    <td className="px-2 text-center font-semibold">{apps.length}</td>
+                    {STAGES.map(s => <td key={s.key} className={cx('px-2 text-center', counts[s.key] ? 'font-semibold' : 'text-faint')}>{counts[s.key] || '–'}</td>)}
+                    <td className="whitespace-nowrap px-2 text-[13px] text-muted">{p.application_deadline ? fmtDate(p.application_deadline, { day: 'numeric', month: 'short' }) : 'Open'}</td>
+                    <td className="pr-3"><Link href={'/postings/' + p.id} aria-label={'Review ' + jobTitle(p)} className="flex size-8 items-center justify-center rounded-full text-faint hover:bg-chip hover:text-ink"><Icon name="chevron-right" className="size-4" /></Link></td>
                   </tr>
                 ))}
               </tbody>
