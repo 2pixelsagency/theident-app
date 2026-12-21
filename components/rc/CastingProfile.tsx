@@ -19,7 +19,8 @@ export default function CastingProfile({ data, owner, onBack, onShare, topRight,
   const p = data.profile!
   const { credits, brands, testimonials } = data
   const company = p.company_name || fullName(p) || 'Casting'
-  const person = [fullName(p), p.what_i_do || 'Casting director'].filter(Boolean).join(' · ')
+  const agency = p.account_role === 'agent'
+  const person = [fullName(p), p.what_i_do || (agency ? 'Talent agent' : 'Casting director')].filter(Boolean).join(' · ')
   const [extra, setExtra] = useState<{ stats: Stats; jobs: Job[]; posters: Map<string, Poster> } | null>(null)
 
   useEffect(() => {
@@ -89,6 +90,8 @@ export default function CastingProfile({ data, owner, onBack, onShare, topRight,
       <div className="px-4 pb-10">
         {below}
 
+        {/* Casting stats and live roles don't apply to agencies */}
+        {!agency && <>
         <div className="mt-5 grid grid-cols-3 gap-2">
           {([['Casting now', extra?.stats.live], ['Roles posted', extra?.stats.posted], ['Performers booked', extra?.stats.booked]] as const).map(([k, v]) => (
             <div key={k} className="rounded-[var(--radius)] border border-line bg-surface p-3 text-center shadow-card">
@@ -105,11 +108,12 @@ export default function CastingProfile({ data, owner, onBack, onShare, topRight,
         {!extra ? <div className="h-28 animate-pulse rounded-[var(--radius)] bg-chip" /> : extra.jobs.length ? (
           <ul className="space-y-3">{extra.jobs.map(j => <JobCard key={j.id} job={j} poster={extra.posters.get(p.id)} href={signedIn ? undefined : '/jobs/' + j.id} />)}</ul>
         ) : <p className="rounded-xl border border-dashed border-line px-4 py-3 text-[13px] text-muted">{owner ? 'Nothing live right now — post a role and it shows here.' : 'No open roles right now.'}</p>}
+        </>}
 
         {(p.bio || owner) && (<>
           {head('About', 'about', p.bio ? 1 : 0)}
           {p.bio ? <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink/85">{p.bio}</p>
-            : <p className="rounded-xl border border-dashed border-line px-4 py-3 text-[13px] text-muted">Tell performers who you are, what you cast and how you like to work.</p>}
+            : <p className="rounded-xl border border-dashed border-line px-4 py-3 text-[13px] text-muted">{agency ? 'Tell performers and casting who you represent and how you work.' : 'Tell performers who you are, what you cast and how you like to work.'}</p>}
         </>)}
 
         {(credits.length > 0 || owner) && (<>
