@@ -10,6 +10,7 @@ import LatestJobs from '@/components/rc/LatestJobs'
 import HiringCard from '@/components/rc/HiringCard'
 import HomeSidebar from '@/components/rc/HomeSidebar'
 import AgentDashboard from '@/components/rc/AgentDashboard'
+import CastingDashboard from '@/components/rc/CastingDashboard'
 import Typewriter from '@/components/rc/Typewriter'
 import { useIsDesktop } from '@/lib/rc/useIsDesktop'
 import { useRouter } from 'next/navigation'
@@ -266,16 +267,7 @@ function CasterHome() {
 
   if (loading || !data) return <><HomeHeader /><PageLoading /></>
   const { postings, applicants } = data
-  if (desktop) {
-    const open2 = postings.filter(p => p.is_published), review = applicants.filter(a => a.status === 'submitted')
-    return (
-      <DesktopHome hero={<DesktopHero subline={(profile?.company_name ? profile.company_name + ' · ' : '') + review.length + ' to review across ' + open2.length + ' posting' + (open2.length === 1 ? '' : 's')}
-        cta={{ label: 'Review submissions', href: '/postings' }} second={{ label: 'Find talent', href: '/talent' }} />}
-        aside={null}>
-        <LatestJobs limit={12} title="What’s happening" />
-      </DesktopHome>
-    )
-  }
+  if (desktop) return <CastingDashboard />
   const open = postings.filter(p => p.is_published)
   const toReview = applicants.filter(a => a.status === 'submitted')
   const sub = profile?.company_name ? profile.company_name + ' · ' + open.length + ' open posting' + (open.length === 1 ? '' : 's') : undefined
