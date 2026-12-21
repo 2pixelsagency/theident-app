@@ -48,6 +48,7 @@ export default function EditProfilePage() {
 type Data = Awaited<ReturnType<typeof loadFullProfile>> & { allSkills: { id: number; name: string }[]; types: { id: number; name: string }[] }
 
 function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: string; caster: boolean; onRefresh: () => Promise<void>; mutate: (u: (d: Data | undefined) => Data | undefined) => void }) {
+  const agentRole = useMe().role === 'agent'
   // Done returns to where you came from (usually your profile) instead of opening it again — no back/forward loop
   const goBack = useGoBack('/me')
   const p = data.profile!
@@ -280,7 +281,7 @@ function Editor({ data, uid, caster, onRefresh, mutate }: { data: Data; uid: str
         {caster
           ? <>
               <Field label="Company" value={d.company_name || ''} onChange={e => set('company_name', e.target.value)} placeholder="e.g. Hughes Casting" />
-              <Field label="Your role" value={d.what_i_do || ''} onChange={e => set('what_i_do', e.target.value)} placeholder="Casting director" />
+              <Field label="Your role" value={d.what_i_do || ''} onChange={e => set('what_i_do', e.target.value)} placeholder={agentRole ? 'Talent agent' : 'Casting director'} />
             </>
           : <Field label="Headline" value={d.what_i_do || ''} onChange={e => set('what_i_do', e.target.value)} placeholder="Actor & Dancer · London" />}
         <Field label="Location" value={d.location || ''} onChange={e => set('location', e.target.value)} placeholder="London, UK" />
