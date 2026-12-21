@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { BackHeader, Card, ListRow, PageLoading, Toggle, toast } from '@/components/rc/ui'
+import { BiometricSetting } from '@/components/rc/BiometricLock'
 import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
@@ -92,6 +93,7 @@ export default function SettingsPage() {
           {toggleRow('Public profile', data.show_talent === false ? 'Hidden from talent search and your public link' : 'Visible in talent search, at your public link and on Google', data.show_talent !== false, v => update({ show_talent: v }))}
         </Card>
 
+        <BiometricSetting />
         {section('Notifications')}
         <Card className="divide-y divide-line overflow-hidden">
           {push === 'ios-install' ? (

@@ -8,6 +8,7 @@ import { MeProvider, useMe } from '@/lib/rc/me'
 import { VerifyGate } from '@/components/rc/verify'
 import PushModal from '@/components/rc/PushModal'
 import SetupFlow from '@/components/rc/SetupFlow'
+import BiometricLock from '@/components/rc/BiometricLock'
 import PlanPaywall from '@/components/rc/PlanPaywall'
 import Tour from '@/components/rc/Tour'
 import HomeSidebar from '@/components/rc/HomeSidebar'
@@ -51,6 +52,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <Toaster />
       {profile && hasPlan && <PushModal caster={role !== 'performer'} />}
       {profile && hasPlan && <SetupFlow caster={role !== 'performer'} />}
+      {profile && <BiometricLock />}
     </>
   )
 }
