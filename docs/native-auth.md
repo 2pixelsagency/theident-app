@@ -44,3 +44,20 @@ Add `theident://auth/callback` (and `theident://**` if you prefer a wildcard) al
 Google blocks sign-in inside embedded web views. Before shipping native, switch OAuth to
 `signInWithOAuth({ options: { redirectTo, skipBrowserRedirect: true } })` + `@capacitor/browser` to open
 the provider in the system browser; the same `theident://auth/callback` link brings the user back.
+
+## Face ID / Touch ID / fingerprint lock
+
+Code: `lib/rc/biometric.ts` (plugin `@aparajita/capacitor-biometric-auth`, loaded only inside the app),
+`components/rc/BiometricLock.tsx` (lock screen + Settings → Security switch) and a "Use Face ID" step in
+`components/rc/SetupFlow.tsx`. It's opt-in per device and re-asks after 2 minutes in the background.
+
+After `npx cap add ios` / `npx cap add android`, run `npx cap sync` so the plugin's native code is added, then:
+
+### iOS — `ios/App/App/Info.plist`
+```xml
+<key>NSFaceIDUsageDescription</key>
+<string>Use Face ID to open The Ident and keep your castings and messages private.</string>
+```
+
+### Android
+Nothing extra — the plugin's manifest adds `USE_BIOMETRIC`. Test on a phone with a fingerprint or face unlock set up.

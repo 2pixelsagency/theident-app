@@ -6,12 +6,13 @@ import Icon from './Icon'
 import LogoMark from '@/components/LogoMark'
 import { toast } from './ui'
 import { enablePush, pushState, type PushState } from '@/lib/rc/push'
+import { biometry, bioOn, setBioOn, unlock, type Bio } from '@/lib/rc/biometric'
 import { TOUR_KEY, startTour } from './Tour'
 
 // First time in the app on this device: a short full-screen setup before the tour —
 // 1) turn on notifications, 2) (performers) set role preferences so "My roles" is right from day one.
 export const SETUP_KEY = 'ident.setup-v1'
-type Step = 'push' | 'ios' | 'prefs'
+type Step = 'push' | 'ios' | 'bio' | 'prefs'
 
 const seen = () => { try { return !!localStorage.getItem(SETUP_KEY) } catch { return true } }
 
@@ -20,15 +21,18 @@ export default function SetupFlow({ caster }: { caster: boolean }) {
   const [steps, setSteps] = useState<Step[] | null>(null)
   const [i, setI] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [bioLabel, setBioLabel] = useState('Face ID')
 
   useEffect(() => {
     if (seen()) return
     let live = true
-    pushState().then((s: PushState) => {
+    Promise.all([pushState(), biometry()]).then(([s, bio]: [PushState, Bio]) => {
       if (!live) return
       const list: Step[] = []
       if (s === 'off') list.push('push')
       else if (s === 'ios-install') list.push('ios')
+      // In the App Store / Play app: offer Face ID (or fingerprint) to open The Ident
+      if (bio.available && !bioOn()) { list.push('bio'); setBioLabel(bio.label) }
       if (!caster) list.push('prefs')
       if (list.length) setSteps(list)
       else finish()
@@ -48,6 +52,11 @@ export default function SetupFlow({ caster }: { caster: boolean }) {
   if (!steps) return null
   const step = steps[i]
 
+  const useBio = async () => {
+    setBusy(true)
+    if (await unlock('Use ' + bioLabel + ' to open The Ident')) { setBioOn(true); toast(bioLabel + ' is on') }
+    setBusy(false); next()
+  }
   const allow = async () => {
     setBusy(true)
     try {
@@ -66,7 +75,13 @@ export default function SetupFlow({ caster }: { caster: boolean }) {
       </div>
 
       <div key={step} className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6 pt-10 animate-[rc-step-in_.35s_ease-out]">
-        {step === 'prefs' ? (
+        {step === 'bio' ? (
+          <>
+            <h1 id="setup-title" className="text-center font-display text-[30px] font-bold leading-tight tracking-[-0.03em] text-bg">Open with {bioLabel}</h1>
+            <p className="mt-3 text-center text-[16px] leading-relaxed text-on-dark-muted">Keep your castings, messages and earnings private. The Ident asks for {bioLabel} when you open it — no password to type.</p>
+            <div className="mx-auto mt-12 flex size-28 items-center justify-center rounded-[32px] bg-forest-raised"><Icon name="lock" className="size-12" /></div>
+          </>
+        ) : step === 'prefs' ? (
           <>
             <h1 id="setup-title" className="text-center font-display text-[30px] font-bold leading-tight tracking-[-0.03em] text-bg">Your role preferences</h1>
             <p className="mt-3 text-center text-[16px] leading-relaxed text-on-dark-muted">Tell us the work you want — theatre, screen, dance, where you’ll travel — and <span className="font-semibold text-bg">My roles</span> only shows roles that fit you.</p>
@@ -110,8 +125,9 @@ export default function SetupFlow({ caster }: { caster: boolean }) {
       <div className="mx-auto w-full max-w-[420px] space-y-3 px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
         {step === 'push' && <button type="button" onClick={allow} disabled={busy} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink disabled:opacity-60">{busy ? 'Turning on…' : 'Allow notifications'}</button>}
         {step === 'ios' && <button type="button" onClick={next} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink">Got it</button>}
+        {step === 'bio' && <button type="button" onClick={useBio} disabled={busy} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink disabled:opacity-60">Use {bioLabel}</button>}
         {step === 'prefs' && <button type="button" onClick={() => finish('/preferences?next=/find?view=mine')} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink">Set my preferences</button>}
-        {step !== 'ios' && <button type="button" onClick={next} className="h-12 w-full rounded-full text-[15px] font-semibold text-on-dark-muted">{step === 'push' ? 'Maybe later' : 'Update later'}</button>}
+        {step !== 'ios' && <button type="button" onClick={next} className="h-12 w-full rounded-full text-[15px] font-semibold text-on-dark-muted">{step === 'prefs' ? 'Update later' : step === 'bio' ? 'Not now' : 'Maybe later'}</button>}
       </div>
     </div>
   )
