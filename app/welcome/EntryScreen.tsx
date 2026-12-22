@@ -176,6 +176,7 @@ export default function EntryScreen() {
               <Icon name="eye" strokeWidth={2} className="size-[18px]" />
             </button>
           </div>
+          {params.get('deleted') === '1' && !error && <p role="status" className="rounded-[12px] bg-mint px-3.5 py-2.5 text-[13px] text-ink">Your account and data have been deleted.</p>}
           {error && <p role="alert" className="rounded-[12px] bg-blossom px-3.5 py-2.5 text-[13px] text-ink">{error}{unconfirmed && <> <button type="button" onClick={resendConfirm} className="font-semibold underline">Resend the link</button></>}</p>}
           <button type="submit" disabled={busy !== null || !email || !password} className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-forest text-[15px] font-semibold text-bg transition-colors hover:bg-lime hover:text-ink active:scale-[0.99] disabled:opacity-60">
             {busy === 'email' ? 'Logging in…' : 'Log in'}
