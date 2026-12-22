@@ -68,13 +68,13 @@ export default function SetupFlow({ caster }: { caster: boolean }) {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="setup-title" className="fixed inset-0 z-[320] flex flex-col bg-forest text-bg">
+    <div role="dialog" aria-modal="true" aria-labelledby="setup-title" className="fixed inset-0 z-[320] flex h-dvh flex-col bg-forest text-bg">
       <div className="flex items-center justify-between px-6 pt-[max(20px,env(safe-area-inset-top))]">
         <LogoMark className="size-6 text-bg" />
         <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-on-dark-muted">Setup · {i + 1} of {steps.length}</span>
       </div>
 
-      <div key={step} className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6 pt-10 animate-[rc-step-in_.35s_ease-out]">
+      <div key={step} className="mx-auto flex min-h-0 w-full max-w-[420px] flex-1 flex-col overflow-y-auto overscroll-contain px-6 pb-6 pt-8 animate-[rc-step-in_.35s_ease-out]">
         {step === 'bio' ? (
           <>
             <h1 id="setup-title" className="text-center font-display text-[30px] font-bold leading-tight tracking-[-0.03em] text-bg">Open with {bioLabel}</h1>
@@ -122,7 +122,7 @@ export default function SetupFlow({ caster }: { caster: boolean }) {
         )}
       </div>
 
-      <div className="mx-auto w-full max-w-[420px] space-y-3 px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
+      <div className="mx-auto w-full max-w-[420px] shrink-0 space-y-3 px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-3">
         {step === 'push' && <button type="button" onClick={allow} disabled={busy} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink disabled:opacity-60">{busy ? 'Turning on…' : 'Allow notifications'}</button>}
         {step === 'ios' && <button type="button" onClick={next} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink">Got it</button>}
         {step === 'bio' && <button type="button" onClick={useBio} disabled={busy} className="h-[54px] w-full rounded-full bg-bg text-[16px] font-semibold text-ink disabled:opacity-60">Use {bioLabel}</button>}

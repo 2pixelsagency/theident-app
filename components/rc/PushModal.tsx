@@ -36,7 +36,7 @@ export default function PushModal({ caster }: { caster?: boolean }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="push-modal-title" className="fixed inset-0 z-[300] flex items-end justify-center bg-scrim p-4 sm:items-center">
-      <div className="w-full max-w-[400px] overflow-hidden rounded-[16px] bg-surface shadow-card">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-[400px] overflow-y-auto overscroll-contain rounded-[16px] bg-surface shadow-card">
         <div className="relative flex flex-col items-center bg-hero px-6 pb-7 pt-9 text-center text-white">
           <span className="flex size-16 items-center justify-center rounded-xl bg-lime text-ink shadow-cta"><Icon name="bell" className="size-8" /></span>
           <h2 id="push-modal-title" className="mt-5 text-[26px] leading-tight text-white">{caster ? 'Never miss an applicant' : 'Don’t miss an audition'}</h2>
