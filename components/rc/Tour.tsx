@@ -102,7 +102,7 @@ export default function Tour({ role, autoStart }: { role: Role; autoStart: boole
     const poll = () => {
       el = findTarget(s.targets!)
       if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); timer = setTimeout(measure, 380); return }
-      if (++tries > 40) { setFound({ i, rect: null }); return } // ~6s: show the card in the middle instead
+      if (++tries > 10) { setFound({ i, rect: null }); return } // ~1.5s: show the card in the middle instead
       timer = setTimeout(poll, 150)
     }
     timer = setTimeout(poll, 60)
@@ -110,6 +110,13 @@ export default function Tour({ role, autoStart }: { role: Role; autoStart: boole
     window.addEventListener('resize', measure)
     return () => { clearTimeout(timer); window.removeEventListener('scroll', measure, true); window.removeEventListener('resize', measure) }
   }, [open, i, pathname, s.route, s.targets])
+
+  // Never leave the card hidden for long: if the step's screen or button doesn't turn up, centre the card
+  useEffect(() => {
+    if (!open || !s.targets) return
+    const t = setTimeout(() => setFound(f => (f && f.i === i ? f : { i, rect: null })), 2500)
+    return () => clearTimeout(t)
+  }, [open, i, s.targets])
 
   useEffect(() => {
     if (!open) return
@@ -125,7 +132,7 @@ export default function Tour({ role, autoStart }: { role: Role; autoStart: boole
 
   if (!open) return null
   const here = found && found.i === i ? found : null
-  const waiting = !!s.targets && (!here || pathname !== s.route)
+  const waiting = !!s.targets && !here
   // While the next target is being found, keep the last highlight where it is (no flash to a full dim);
   // it then glides to the new button and the card fades back in.
   const rect = waiting ? found?.rect ?? null : here ? here.rect : null
@@ -150,6 +157,7 @@ export default function Tour({ role, autoStart }: { role: Role; autoStart: boole
     <div role="dialog" aria-modal="true" aria-labelledby="tour-title" className="fixed inset-0 z-[70]">
       <div aria-hidden="true" className={cx('pointer-events-none absolute rounded-[16px] transition-all duration-500 ease-[cubic-bezier(.3,1.1,.4,1)]', rect && 'ring-2 ring-lime')}
         style={{ ...hole, boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.6)' }} />
+      {rect && !waiting && <button type="button" aria-label="Next" onClick={() => (last ? close(true) : setI(i + 1))} className="absolute rounded-[16px]" style={hole} />}
       {rect && !waiting && <span aria-hidden="true" className="pointer-events-none absolute size-3 animate-ping rounded-full bg-lime" style={{ left: rect.left + rect.width / 2 - 6, top: rect.top + rect.height / 2 - 6 }} />}
 
       {(
