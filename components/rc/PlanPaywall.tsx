@@ -20,16 +20,20 @@ export default function PlanPaywall({ role, next = '/home', title, sub, firstTim
   // The account's own type wins over the page's role hint (e.g. after Apple/Google sign-in the hint can be missing)
   const kind = planForProfile(grad?.account_role || role, grad), plan = PLANS[kind]
   const [busy, setBusy] = useState(false)
+  const [codeOpen, setCodeOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState('')
   // Apple doesn't allow web checkout for digital memberships inside the iOS app — no price or buy button there
   const [native] = useState(() => isNativeApp())
 
   const subscribe = async () => {
     setBusy(true)
     const { data: { session } } = await supabase.auth.getSession()
-    const res = await fetch('/api/plan/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session?.access_token || '') }, body: JSON.stringify({ next }) })
+    const res = await fetch('/api/plan/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session?.access_token || '') }, body: JSON.stringify({ next, code: code.trim() || undefined }) })
     const j = await res.json().catch(() => ({}))
     if (j.url) { window.location.href = j.url; return }
     setBusy(false)
+    if (typeof j.error === 'string' && j.error.startsWith('code_')) { setCodeError(j.message || 'That code isn’t valid.'); return }
     toast(res.status === 503 ? 'Payments aren’t switched on yet — try again soon' : 'Couldn’t start checkout. Please try again.')
   }
 
@@ -52,6 +56,17 @@ export default function PlanPaywall({ role, next = '/home', title, sub, firstTim
       </div>
       {!native && kind === 'performer' && <p className="mt-3 text-center text-[13px] text-muted">Graduated in the last {GRADUATE_YEARS} years? Verify it in Customise profile → Verification for {price(PLANS.graduate.pence)} a month.</p>}
       {!native && <p className="mt-3 text-center text-[13px] text-muted">{TRIAL_DAYS > 0 ? `Free for ${TRIAL_DAYS} days, then ${price(plan.pence)} a month. ` : ''}Cancel any time in Settings.</p>}
+
+      {!native && (codeOpen ? (
+        <div className="mt-5">
+          <label htmlFor="promo" className="text-[13px] font-semibold">Promo code</label>
+          <input id="promo" value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setCodeError('') }} autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="e.g. IDENTTEST"
+            className="mt-1.5 h-12 w-full rounded-[12px] border border-line bg-surface px-4 text-[16px] tracking-[0.04em] outline-none focus:border-forest" aria-invalid={!!codeError} aria-describedby={codeError ? 'promo-error' : undefined} />
+          {codeError ? <p id="promo-error" className="mt-1.5 text-[13px] text-red">{codeError}</p> : code.trim() && <p className="mt-1.5 text-[13px] text-muted">Applied when you continue.</p>}
+        </div>
+      ) : (
+        <button type="button" onClick={() => setCodeOpen(true)} className="mx-auto mt-4 block text-[14px] font-semibold text-green-ink">Have a code?</button>
+      ))}
 
       <div className="mt-auto space-y-3 pt-10">
         {!native && <Button size="lg" full onClick={subscribe} disabled={busy}>{busy ? 'Opening secure checkout…' : TRIAL_DAYS > 0 ? 'Start free trial' : 'Subscribe'}</Button>}
