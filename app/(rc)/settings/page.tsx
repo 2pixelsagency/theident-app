@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { BackHeader, Card, ListRow, PageLoading, Toggle, toast } from '@/components/rc/ui'
 import { BiometricSetting } from '@/components/rc/BiometricLock'
+import AccountData from '@/components/rc/AccountData'
 import { supabase } from '@/lib/supabase'
 import { useMe } from '@/lib/rc/me'
 import { useAsync } from '@/lib/rc/useAsync'
@@ -118,8 +119,8 @@ export default function SettingsPage() {
         </Card>
 
         {section('Privacy')}
-        <Card className="divide-y divide-line overflow-hidden">
-          <ListRow icon="shield-check" title="Data & privacy" sub="Request a copy or deletion of your data" href={'mailto:' + SUPPORT_EMAIL + '?subject=' + encodeURIComponent('Data request')} />
+        <AccountData />
+        <Card className="mt-3 divide-y divide-line overflow-hidden">
           <ListRow icon="file" title="Privacy policy" href="/privacy" />
           <ListRow icon="file" title="Terms of use" href="/terms" />
         </Card>
