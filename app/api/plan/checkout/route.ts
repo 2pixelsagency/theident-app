@@ -15,8 +15,27 @@ export async function POST(req: NextRequest) {
   const { data: p } = await admin.from('profiles').select('account_role, stripe_customer_id, plan_status, is_graduate, graduate_year, graduate_verified').eq('id', user.id).maybeSingle()
   const kind = planForProfile(p?.account_role, p), plan = PLANS[kind]
   const origin = req.headers.get('origin') || 'https://app.theident.me'
-  let next = '/home'
-  try { const b = await req.json(); if (typeof b?.next === 'string' && b.next.startsWith('/') && !b.next.startsWith('//')) next = b.next } catch { /* */ }
+  let next = '/home', code = ''
+  try {
+    const b = await req.json()
+    if (typeof b?.next === 'string' && b.next.startsWith('/') && !b.next.startsWith('//')) next = b.next
+    if (typeof b?.code === 'string') code = b.code.trim().slice(0, 64)
+  } catch { /* */ }
+  const stripe = (path: string) => fetch('https://api.stripe.com/v1/' + path, { headers: { Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY } }).then(r => r.json()).catch(() => ({}))
+
+  // A code typed on our membership screen: look it up so we can say exactly why it doesn't work,
+  // and so a code that makes the membership free forever skips the card step.
+  let promo: { id: string; free: boolean } | null = null
+  if (code) {
+    const list = await stripe('promotion_codes?limit=1&active=true&code=' + encodeURIComponent(code))
+    const pc = list?.data?.[0]
+    if (!pc) return NextResponse.json({ error: 'code_invalid', message: 'That code isn’t valid or has expired.' }, { status: 400 })
+    if (pc.restrictions?.first_time_transaction && p?.stripe_customer_id) return NextResponse.json({ error: 'code_first_time', message: 'That code is for new members only.' }, { status: 400 })
+    let coupon = pc.coupon ?? pc.promotion?.coupon
+    if (typeof coupon === 'string') coupon = await stripe('coupons/' + encodeURIComponent(coupon))
+    if (coupon && coupon.valid === false) return NextResponse.json({ error: 'code_invalid', message: 'That code has expired.' }, { status: 400 })
+    promo = { id: pc.id, free: coupon?.percent_off === 100 && coupon?.duration === 'forever' }
+  }
 
   const form = new URLSearchParams({
     mode: 'subscription',
@@ -30,10 +49,13 @@ export async function POST(req: NextRequest) {
     'line_items[0][price_data][unit_amount]': String(plan.pence),
     'line_items[0][price_data][recurring][interval]': 'month',
     'line_items[0][price_data][product_data][name]': 'The Ident · ' + plan.name + ' membership',
-    allow_promotion_codes: 'true',
   })
+  // Stripe allows either a pre-applied code or its own code box, not both
+  if (promo) form.set('discounts[0][promotion_code]', promo.id); else form.set('allow_promotion_codes', 'true')
+  // Free forever: no trial needed and no card asked for
+  if (promo?.free) form.set('payment_method_collection', 'if_required')
   // One free trial per member
-  if (TRIAL_DAYS > 0 && !p?.plan_status) form.set('subscription_data[trial_period_days]', String(TRIAL_DAYS))
+  else if (TRIAL_DAYS > 0 && !p?.plan_status) form.set('subscription_data[trial_period_days]', String(TRIAL_DAYS))
   if (p?.stripe_customer_id) form.set('customer', p.stripe_customer_id); else if (user.email) form.set('customer_email', user.email)
 
   const res = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
