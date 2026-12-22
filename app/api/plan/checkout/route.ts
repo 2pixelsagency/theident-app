@@ -61,8 +61,16 @@ export async function POST(req: NextRequest) {
   else if (TRIAL_DAYS > 0 && !p?.plan_status) form.set('subscription_data[trial_period_days]', String(TRIAL_DAYS))
   if (p?.stripe_customer_id) form.set('customer', p.stripe_customer_id); else if (user.email) form.set('customer_email', user.email)
 
-  const res = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
-  const session = await res.json().catch(() => ({}))
+  const create = () => fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
+  let res = await create()
+  let session = await res.json().catch(() => ({}))
+  // A customer saved under other keys (e.g. from Test mode before going live) doesn't exist here:
+  // forget it and start them as a new customer
+  if (!res.ok && session?.error?.code === 'resource_missing' && session?.error?.param === 'customer') {
+    await admin.from('profiles').update({ stripe_customer_id: null }).eq('id', user.id)
+    form.delete('customer'); if (user.email) form.set('customer_email', user.email)
+    res = await create(); session = await res.json().catch(() => ({}))
+  }
   if (!res.ok || !session.url) return NextResponse.json({ error: session?.error?.message || 'checkout failed' }, { status: 502 })
   return NextResponse.json({ url: session.url })
 }
