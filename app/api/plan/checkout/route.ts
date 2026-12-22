@@ -28,7 +28,10 @@ export async function POST(req: NextRequest) {
   let promo: { id: string; free: boolean } | null = null
   if (code) {
     const list = await stripe('promotion_codes?limit=1&active=true&code=' + encodeURIComponent(code))
+    // Stripe refused the lookup itself (e.g. a restricted key without promotion-code access): say so
+    if (list?.error) return NextResponse.json({ error: 'code_lookup', message: 'Couldn’t check that code (' + (list.error.message || 'Stripe error') + ').' }, { status: 400 })
     const pc = list?.data?.[0]
+    // Not found in the live account: the most common cause is a code made in Test mode / a Sandbox
     if (!pc) return NextResponse.json({ error: 'code_invalid', message: 'That code isn’t valid or has expired.' }, { status: 400 })
     if (pc.restrictions?.first_time_transaction && p?.stripe_customer_id) return NextResponse.json({ error: 'code_first_time', message: 'That code is for new members only.' }, { status: 400 })
     let coupon = pc.coupon ?? pc.promotion?.coupon
