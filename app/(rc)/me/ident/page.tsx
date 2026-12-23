@@ -39,14 +39,20 @@ export default function IdentPage() {
     setFile(f)
   }
 
-  const save = async (v: { url?: string; poster_url: string | null; duration_s: number }) => {
-    if (!v.url) return
+  // Save as the member's Ident (replacing any earlier one)
+  const saveRow = async (v: { url?: string; poster_url: string | null; duration_s: number }) => {
+    if (!v.url) return false
     await supabase.from('reels').update({ kind: null }).eq('profile_id', uid).eq('kind', 'ident')
     const { data: row, error } = await supabase.from('reels').insert({ profile_id: uid, label: 'My Ident', url: v.url, poster_url: v.poster_url, duration_s: v.duration_s, kind: 'ident', sort_order: -1 })
       .select('id, label, url, sort_order, poster_url, duration_s, kind').single()
-    setFile(null)
-    if (error || !row) { toast('Couldn’t save your Ident — try again'); return }
+    if (error || !row) return false
     mutate(() => ({ ident: row as Reel }))
+    return true
+  }
+  const save = async (v: { url?: string; poster_url: string | null; duration_s: number }) => {
+    const ok = await saveRow(v)
+    setFile(null)
+    if (!ok) { toast('Couldn’t save your Ident — try again'); return }
     uploadDone(uid, 'Your Ident is live', 'Casting will see it first on your profile.', '/me')
   }
 
@@ -103,7 +109,8 @@ export default function IdentPage() {
       </div>
 
       <Sheet open={!!file} onClose={() => setFile(null)} title="Trim your Ident">
-        {file && <VideoEditor key={file.name + file.size} uid={uid} source={file} onCancel={() => setFile(null)} onDone={save} />}
+        {file && <VideoEditor key={file.name + file.size} uid={uid} source={file} onCancel={() => setFile(null)} onDone={save}
+          background={{ label: 'Your Ident', kind: 'ident', finish: saveRow, onQueued: () => setFile(null), done: { title: 'Your Ident is live', body: 'Casting will see it first on your profile.', url: '/me' } }} />}
       </Sheet>
     </>
   )

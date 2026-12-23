@@ -543,7 +543,17 @@ function ReelSheet({ open, onClose, uid, count, onAdded }: { open: boolean; onCl
       {file ? (
         <div className="space-y-4">
           <Field label="Title" value={label} onChange={e => setLabel(e.target.value)} placeholder="e.g. Showreel 2026" />
-          <VideoEditor key={file.name + file.size} uid={uid} source={file} onCancel={() => setFile(null)} onDone={v => { setBusy(true); add({ url: v.url!, poster_url: v.poster_url, duration_s: v.duration_s }, label) }} />
+          <VideoEditor key={file.name + file.size} uid={uid} source={file} onCancel={() => setFile(null)} onDone={v => { setBusy(true); add({ url: v.url!, poster_url: v.poster_url, duration_s: v.duration_s }, label) }}
+            background={{
+              label: label || 'Showreel', kind: 'showreel', onQueued: () => { setUrl(''); setLabel(''); setFile(null); onClose() },
+              done: { title: 'Your video is up', body: '“' + (label || 'Showreel') + '” has uploaded and is on your profile.', url: '/me' },
+              // Runs when the upload finishes, maybe after this sheet has closed: save the row, then show it if the page is still open
+              finish: async v => {
+                const { data, error } = await supabase.from('reels').insert({ profile_id: uid, label: label || 'Showreel', sort_order: count, url: v.url!, poster_url: v.poster_url, duration_s: v.duration_s }).select('id, label, url, sort_order, poster_url, duration_s').single()
+                if (error || !data) return false
+                onAdded(data as Reel); return true
+              },
+            }} />
         </div>
       ) : (
         <div className="space-y-4">

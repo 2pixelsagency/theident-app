@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { GRADUATE_YEARS, PLANS, TRIAL_DAYS, planForProfile, price } from '@/lib/rc/plans'
 import { isNativeApp } from '@/lib/rc/authRedirect'
 import { signOutAndReset } from '@/lib/rc/onboarding'
+import { useVideoJobs, waitForVideoJobs } from '@/lib/rc/videoJobs'
 
 // The membership screen: one plan per side, no free tier. Used at the end of sign-up and as the in-app gate.
 export default function PlanPaywall({ role, next = '/home', title, sub, firstTime }: { role: string | null | undefined; next?: string; title?: string; sub?: string; firstTime?: boolean }) {
@@ -20,6 +21,7 @@ export default function PlanPaywall({ role, next = '/home', title, sub, firstTim
   // The account's own type wins over the page's role hint (e.g. after Apple/Google sign-in the hint can be missing)
   const kind = planForProfile(grad?.account_role || role, grad), plan = PLANS[kind]
   const [busy, setBusy] = useState(false)
+  const uploading = useVideoJobs().some(j => j.stage === 'optimising' || j.stage === 'uploading')
   const [codeOpen, setCodeOpen] = useState(false)
   const [code, setCode] = useState('')
   const [codeError, setCodeError] = useState('')
@@ -28,6 +30,8 @@ export default function PlanPaywall({ role, next = '/home', title, sub, firstTim
 
   const subscribe = async () => {
     setBusy(true)
+    // Leaving for Stripe would stop a video that's still uploading in this tab: let it finish first
+    if (uploading) await waitForVideoJobs()
     const { data: { session } } = await supabase.auth.getSession()
     const res = await fetch('/api/plan/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session?.access_token || '') }, body: JSON.stringify({ next, code: code.trim() || undefined }) })
     const j = await res.json().catch(() => ({}))
@@ -69,7 +73,7 @@ export default function PlanPaywall({ role, next = '/home', title, sub, firstTim
       ))}
 
       <div className="mt-auto space-y-3 pt-10">
-        {!native && <Button size="lg" full onClick={subscribe} disabled={busy}>{busy ? 'Opening secure checkout…' : TRIAL_DAYS > 0 ? 'Start free trial' : 'Subscribe'}</Button>}
+        {!native && <Button size="lg" full onClick={subscribe} disabled={busy}>{busy && uploading ? 'Finishing your video upload…' : busy ? 'Opening secure checkout…' : TRIAL_DAYS > 0 ? 'Start free trial' : 'Subscribe'}</Button>}
         <Button variant="ghost" size="lg" full onClick={() => signOutAndReset().then(() => { window.location.href = '/welcome' })}>Log out</Button>
       </div>
     </div>

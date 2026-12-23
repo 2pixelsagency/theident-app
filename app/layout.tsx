@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import NativeAuthBridge from "@/components/NativeAuthBridge";
+import VideoJobsTray from "@/components/rc/VideoJobsTray";
 // The Ident brand: Bricolage Grotesque for display, Inter for body/UI
 // Bricolage is self-hosted (OFL, app/fonts): fetching it from Google during the Vercel build was failing
 const bricolage = localFont({
@@ -53,6 +54,7 @@ export default function RootLayout({
       >
         {children}
         <NativeAuthBridge />
+        <VideoJobsTray />
         <script dangerouslySetInnerHTML={{ __html: `
           if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js')

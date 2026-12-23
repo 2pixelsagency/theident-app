@@ -3,15 +3,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, toast } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
-import { REEL_BUCKET_MAX, fileExt, fmtSecs, frameAt, loadVideo, maxCrispSeconds, needsTranscode, recorderType, seek, transcode } from '@/lib/rc/media'
+import { REEL_BUCKET_MAX, REEL_UPLOAD_MAX, fileExt, fmtSecs, frameAt, loadVideo, maxCrispSeconds, needsTranscode, recorderType, seek, transcode } from '@/lib/rc/media'
+import { startVideoJob, type SavedVideo } from '@/lib/rc/videoJobs'
 
 const stamp = () => Date.now().toString(36)
-export type SavedVideo = { url?: string; poster_url: string | null; duration_s: number }
+export type { SavedVideo }
+// Big clips go to the background (see lib/rc/videoJobs): the sheet closes and a tray shows progress.
+export type Background = { label: string; kind: 'showreel' | 'ident'; finish: (v: SavedVideo) => Promise<boolean>; onQueued: () => void; done: { title: string; body: string; url: string } }
+const INLINE_MAX = 15 * 1024 * 1024
 
 // Trim + cover frame for a new upload (source = File), or cover frame only for an existing clip (source = URL).
 // Long or large clips are re-encoded to ≤720p in the browser so they fit the 50MB reel limit.
-export default function VideoEditor({ uid, source, onDone, onCancel }: {
-  uid: string; source: File | string; onDone: (v: SavedVideo) => void; onCancel: () => void
+export default function VideoEditor({ uid, source, onDone, onCancel, background }: {
+  uid: string; source: File | string; onDone: (v: SavedVideo) => void; onCancel: () => void; background?: Background
 }) {
   const coverOnly = typeof source === 'string'
   const [src] = useState(() => (typeof source === 'string' ? source : URL.createObjectURL(source)))
@@ -61,6 +65,19 @@ export default function VideoEditor({ uid, source, onDone, onCancel }: {
       }
 
       let file = source as File
+      // Anything bigger than a quick upload: hand it off and let them carry on
+      if (background) {
+        const whole = start <= 0.25 && end >= duration - 0.25
+        const mustOptimise = !(whole && file.size <= REEL_UPLOAD_MAX && /^video\/(mp4|webm|quicktime)$/.test(file.type))
+        if (mustOptimise && len > maxCrispSeconds()) { setStage('ready'); toast('To keep it crisp, trim this to under ' + fmtSecs(maxCrispSeconds()) + ' — drag the handles to your best moments'); return }
+        if (mustOptimise && !recorderType()) { setStage('ready'); toast('This browser can’t trim or compress video — try Chrome or Safari, or add the whole clip'); return }
+        if (mustOptimise || file.size > INLINE_MAX) {
+          startVideoJob({ uid, label: background.label, file, src, start, end, duration, posterUrl, kind: background.kind, finish: background.finish, done: background.done })
+          toast('Leave it with us — we’ll let you know when it’s ready')
+          background.onQueued()
+          return
+        }
+      }
       // Too long to fit at full quality? Ask for a trim instead of blurring it
       if (needsTranscode(file, v, start, end) && len > maxCrispSeconds() && file.size > REEL_BUCKET_MAX) {
         setStage('ready'); toast('To keep it crisp, trim this to under ' + fmtSecs(maxCrispSeconds()) + ' — drag the handles to your best moments'); return
