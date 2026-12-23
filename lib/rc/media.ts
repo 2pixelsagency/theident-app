@@ -1,7 +1,9 @@
 // Client-side media prep: shrink photos before upload, and trim / compress / grab a cover frame
 // from videos in the browser so uploads stay under the storage limit and load fast on set wifi.
 
-export const REEL_BUCKET_MAX = 50 * 1024 * 1024 // storage.buckets.reels file_size_limit
+export const REEL_BUCKET_MAX = 50 * 1024 * 1024 // size an optimised clip is squeezed under (fast to stream)
+// Largest original we upload as-is (storage.buckets.reels file_size_limit, Supabase Pro); bigger ones are optimised
+export const REEL_UPLOAD_MAX = 500 * 1024 * 1024
 const VIDEO_TARGET = 46 * 1024 * 1024 // just under the 50MB bucket limit
 // Quality floor: never below 720p at ~1.2 Mbps (crisp for faces and movement). Clips that can't fit at
 // that quality are asked to trim rather than being blurred.

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Icon from '@/components/rc/Icon'
 import { Button, Chip, Field, Steps, Toggle, toast } from '@/components/rc/ui'
 import { supabase } from '@/lib/supabase'
+import { useVideoJobs } from '@/lib/rc/videoJobs'
 import VideoEditor from '@/components/rc/VideoEditor'
 import PhotoCropper from '@/components/rc/PhotoCropper'
 import { PERFORMER_QUESTIONS, SIGNUP_QUESTIONS, applyDraft, emptyDraft, readDraft, shrinkImage, writeDraft, type OnboardingDraft } from '@/lib/rc/onboarding'
@@ -24,6 +25,7 @@ export default function CreateProfile() {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [d, setD] = useState<OnboardingDraft>(() => readDraft() ?? emptyDraft())
+  const reelJob = useVideoJobs().find(j => j.label === 'Showreel')
   const [skills, setSkills] = useState<Skill[]>([])
   const [skillQuery, setSkillQuery] = useState('')
   const [showSkillSearch, setShowSkillSearch] = useState(false)
@@ -213,7 +215,13 @@ export default function CreateProfile() {
       {video && uid ? (
         <div className="mt-6">
           <VideoEditor key={video.name + video.size} uid={uid} source={video} onCancel={() => setVideo(null)}
-            onDone={v => { update({ reelUrl: v.url || '', reelPoster: v.poster_url, reelDuration: v.duration_s }); setVideo(null); toast('Showreel added') }} />
+            onDone={v => { update({ reelUrl: v.url || '', reelPoster: v.poster_url, reelDuration: v.duration_s }); setVideo(null); toast('Showreel added') }}
+            // Big clips upload in the background while they finish signing up; the account (and profile row) already exists
+            background={{
+              label: 'Showreel', kind: 'showreel', onQueued: () => { setVideo(null); update({ reelUrl: '', reelPoster: null, reelDuration: null }) },
+              done: { title: 'Your showreel is up', body: 'It has uploaded and is on your profile.', url: '/me' },
+              finish: async v => !(await supabase.from('reels').insert({ profile_id: uid, label: 'Showreel', url: v.url!, sort_order: 0, poster_url: v.poster_url, duration_s: v.duration_s })).error,
+            }} />
         </div>
       ) : (
         <div className="upload mt-6 px-4 py-3.5">
@@ -223,8 +231,8 @@ export default function CreateProfile() {
               ? <img src={d.reelPoster} alt="" className="h-10 w-16 shrink-0 rounded-lg object-cover" />
               : <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-purple-tint text-purple-ink"><Icon name="video" /></span>}
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium">{d.reelUrl ? 'Showreel added' : 'Add your showreel'}</span>
-              <span className="block truncate text-[13px] text-muted">{d.reelPoster ? 'Uploaded video' + (d.reelDuration ? ' · ' + Math.floor(d.reelDuration / 60) + ':' + String(Math.round(d.reelDuration % 60)).padStart(2, '0') : '') : d.reelUrl || 'Upload a video or paste a Vimeo / YouTube link'}</span>
+              <span className="block text-[15px] font-medium">{reelJob ? (reelJob.stage === 'done' ? 'Showreel added' : reelJob.stage === 'error' ? 'Showreel didn’t upload' : 'Showreel on its way') : d.reelUrl ? 'Showreel added' : 'Add your showreel'}</span>
+              <span className="block truncate text-[13px] text-muted">{reelJob ? (reelJob.stage === 'error' ? 'Add it again from your profile later' : reelJob.stage === 'done' ? 'It’s on your profile' : 'Carry on — we’ll email you when it’s live') : d.reelPoster ? 'Uploaded video' + (d.reelDuration ? ' · ' + Math.floor(d.reelDuration / 60) + ':' + String(Math.round(d.reelDuration % 60)).padStart(2, '0') : '') : d.reelUrl || 'Upload a video or paste a Vimeo / YouTube link'}</span>
             </span>
             {d.reelUrl && <button type="button" onClick={() => { update({ reelUrl: '', reelPoster: null, reelDuration: null }); setShowReel(false) }} className="text-sm font-medium text-muted">Remove</button>}
           </div>

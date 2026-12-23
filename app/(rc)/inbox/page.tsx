@@ -25,6 +25,7 @@ function look(n: Notif): { icon: string; tile: string } {
   if (t.includes('booked')) return { icon: 'pen', tile: 'bg-green text-white' }
   if (n.type === 'application') return { icon: 'users', tile: 'bg-green-tint/60 text-ink' }
   if (n.type === 'job_match') return { icon: 'sparkle', tile: 'bg-purple-tint text-purple-ink' }
+  if (n.type === 'upload') return { icon: 'video', tile: 'bg-lime/40 text-forest' }
   return { icon: 'bell', tile: 'bg-chip text-muted' }
 }
 
